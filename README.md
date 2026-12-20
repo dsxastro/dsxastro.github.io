@@ -6,9 +6,9 @@ Projet indépendant de candidates d’étoiles à creux à partir de données pu
 
 `index.html` (site autonome), `catalogue.csv` (en-tête seulement), `verify.py` (analyse complète), `seed.py` (import VizieR crédité), `apps_script.gs`, `.github/workflows/nuit.yml`, modèles d’e-mails/forums et licence MIT.
 
-Le CSV a l’en-tête demandé **avec une colonne de crédit supplémentaire obligatoire** :
+Le CSV utilise l’en-tête :
 `seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status`.
-Les valeurs de mesure par critère sont dans le CSV de sortie de `verify.py` (rapport d’audit). Le CSV principal ne possède pas de colonnes pour chaque mesure individuelle, afin de préserver son schéma court.
+`seq` est le numéro complet de fiche au format `DSX-YYYY-NNNN`, remis à `0001` chaque année ; `id` est la désignation permanente fondée sur les coordonnées. `submitted_by` contient uniquement Prénom + Nom, jamais l’adresse e-mail. Le courriel sert à répondre au proposant et n’est pas écrit dans le dépôt public. Les valeurs de mesure par critère figurent dans le CSV de sortie de `verify.py`.
 
 ## Règles d’analyse figées
 
@@ -57,7 +57,7 @@ Les deux premières étoiles sont des contrôles de régression fournis par le p
 1. Ouvrir `https://forms.google.com` connecté au compte propriétaire du projet → **Formulaire vierge**.
 2. Titre : `Proposer une candidate DISCO / DSX`. Description : « Les candidates sont évaluées sur données publiques ; aucune découverte n’est affirmée. »
 3. **Paramètres** → **Réponses** → activer **Collecter les adresses e-mail** et **Limiter à une réponse** (Google peut exiger une connexion). Ne jamais demander ni stocker de mot de passe.
-4. Ajouter questions obligatoires : `RA (degrés)` (réponse courte, validation numérique 0 à 359.999…) ; `Dec (degrés)` (réponse courte, numérique −90 à 90) ; `Référence / justification` (paragraphe, non obligatoire). Ajouter une question non obligatoire `WISE (lien ou mesure)` ; ne pas traiter WISE comme critère obligatoire.
+4. Ajouter questions obligatoires : `RA (degrés)` (réponse courte, validation numérique 0 à 359.999…) ; `Dec (degrés)` (réponse courte, numérique −90 à 90) ; `Prénom` ; `Nom` ; une question de consentement obligatoire intitulée `Consentement` (ou `Consent` si le formulaire est en anglais), avec une case à cocher dont la valeur est exactement `Oui` (ou `Yes` en anglais). Ajouter une question non obligatoire `Référence / justification` et une question non obligatoire `WISE (lien ou mesure)` ; WISE n’est pas un critère obligatoire. The script accepts French or English coordinate/name/consent field labels.
 5. Onglet **Réponses** → icône verte Sheets → **Créer une feuille de calcul**.
 6. Dans la feuille, ouvrir **Extensions** → **Apps Script**. Effacer le contenu du fichier, coller `apps_script.gs`, cliquer **Enregistrer**.
 7. Dans Apps Script, **Paramètres du projet** (engrenage) → **Propriétés du script** → **Ajouter une propriété de script**. Créer `GITHUB_OWNER=dsxastro`, `GITHUB_REPO=dsxastro.github.io`, `GITHUB_BRANCH=main`, `PROJECT_EMAIL=dsx.catalogue@gmail.com`, et seulement après l’étape Sécurité ci-dessous `GITHUB_TOKEN`.
