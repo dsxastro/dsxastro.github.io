@@ -5,24 +5,24 @@
  */
 const TEST = true;
 const CSV_PATH = 'catalogue.csv';
-const HEADER = ['seq','id','ra','dec','creux','duree','wise','propose_par','date','statut','decouvreur_litterature'];
+const HEADER = ['seq','id','ra','dec','dip_depth','dip_duration','wise_excess','submitted_by','literature_discoverer','date','status'];
 function onFormSubmit(e) {
   const nv=e.namedValues||{};
   const val=(label)=>String((nv[label]||[''])[0]).trim();
-  const ra=Number(val('RA (degrés)')), dec=Number(val('Dec (degrés)'));
-  const proposer=val('Adresse e-mail');
+  const ra=Number(val('RA (degrees)')), dec=Number(val('Dec (degrees)'));
+  const submittedBy=val('Email address');
   if (!Number.isFinite(ra)||!Number.isFinite(dec)||ra<0||ra>=360||dec< -90||dec>90) {
-    return notify_(proposer,'Proposition DSX — coordonnées invalides','Les coordonnées sont invalides. Vérifiez RA (0 à <360°) et Dec (-90 à +90°).');
+    return notify_(submittedBy,'DSX submission — invalid coordinates','Coordinates are invalid. Check RA (0 to <360 degrees) and Dec (-90 to +90 degrees).');
   }
   let result;
   try { result=quickCheck_(ra,dec); }
-  catch(err) { result={status:'à examiner',summary:'Récupération ZTF impossible : '+err.message}; }
+  catch(err) { result={status:'review',summary:'ZTF data retrieval failed: '+err.message}; }
   const report={ra:ra,dec:dec,status:result.status,summary:result.summary,criteria:result.criteria||{}};
-  const msg='Résultat automatique provisoire : '+report.status+'\n'+report.summary+'\nCe résultat ne constitue pas une confirmation. Le contrôle final des cinq critères s’effectue avec verify.py.';
-  if(TEST) Logger.log(JSON.stringify({action:'email',to:proposer,body:msg,report:report})); else notify_(proposer,'Proposition DSX — résultat provisoire',msg);
-  if(result.status!=='rejeté') {
+  const msg='Provisional automated result: '+report.status+'\n'+report.summary+'\nThis is not a scientific confirmation. Run verify.py for the complete five-criterion assessment.';
+  if(TEST) Logger.log(JSON.stringify({action:'email',to:submittedBy,body:msg,report:report})); else notify_(submittedBy,'DSX submission — provisional result',msg);
+  if(result.status!=='rejected') {
     if(TEST) Logger.log(JSON.stringify({action:'would_commit_as_a_examiner',report:report}));
-    else commitCandidate_(report,proposer);
+    else commitCandidate_(report,submittedBy);
   }
 }
 function quickCheck_(ra,dec) {
@@ -31,7 +31,7 @@ function quickCheck_(ra,dec) {
     const url='https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves?'+
       'POS='+encodeURIComponent('CIRCLE '+ra+' '+dec+' 0.0008')+'&BANDNAME='+b+'&FORMAT=CSV&BAD_CATFLAGS_MASK=32768';
     const text=UrlFetchApp.fetch(url,{muteHttpExceptions:true}).getContentText();
-    if(text.slice(0,3)==='<!D') throw new Error('IRSA a renvoyé une page d’erreur');
+    if(text.slice(0,3)==='<!D') throw new Error('IRSA returned an error page');
     bands[b]=parseZtf_(text);
   });
   const s={g:stats_(bands.g),r:stats_(bands.r)};
@@ -42,8 +42,8 @@ function quickCheck_(ra,dec) {
   const c5=total>=2&&dips.g.length>=1&&dips.r.length>=1;
   // Browser-side/Apps Script verdict intentionally provisional: no Lomb–Scargle.
   // No colour rejection is possible from non-simultaneous sparse observations.
-  const status=(!c1||!c3||!c5)?'rejeté':'à examiner';
-  return {status:status,criteria:{c1_creux:c1,c3_duree:c3,c5_repetition:c5,episodes_g:dips.g.length,episodes_r:dips.r.length,median_g:s.g.median,median_r:s.r.median,sigma_g:s.g.sigma,sigma_r:s.r.sigma,threshold_g:s.g.threshold,threshold_r:s.r.threshold,depth_g:s.g.depth,depth_r:s.r.depth},summary:'Pré-contrôle seulement. C1='+c1+'; C3='+c3+'; C5='+c5+'. Critères couleur et Lomb–Scargle réservés à verify.py.'};
+  const status=(!c1||!c3||!c5)?'rejected':'review';
+  return {status:status,criteria:{criterion_1_dip:c1,criterion_3_duration:c3,criterion_5_repeated:c5,episodes_g:dips.g.length,episodes_r:dips.r.length,median_g:s.g.median,median_r:s.r.median,sigma_g:s.g.sigma,sigma_r:s.r.sigma,threshold_g:s.g.threshold,threshold_r:s.r.threshold,depth_g:s.g.depth,depth_r:s.r.depth},summary:'Preliminary check only. C1='+c1+'; C3='+c3+'; C5='+c5+'. Color and Lomb–Scargle checks are only performed by verify.py.'};
 }
 function parseZtf_(text) {
   const lines=text.split(/\r?\n/).filter(x=>x.trim()&&!/^\s*#/.test(x)); if(!lines.length)return [];
@@ -60,21 +60,21 @@ function episodes_(rows,s){const p=rows.filter(x=>x.m>=s.median+s.threshold).sor
   p.forEach(x=>{if(!groups.length||x.t-groups[groups.length-1].slice(-1)[0].t>1)groups.push([x]);else groups[groups.length-1].push(x);});
   return groups.filter(g=>g.length>1&&g[g.length-1].t-g[0].t>1).map(g=>({duration:g[g.length-1].t-g[0].t}));}
 function notify_(to,subject,body){if(to)MailApp.sendEmail(to,subject,body);}
-function commitCandidate_(r,proposer){
+function commitCandidate_(r,submittedBy){
   const props=PropertiesService.getScriptProperties(),token=props.getProperty('GITHUB_TOKEN'),owner=props.getProperty('GITHUB_OWNER'),repo=props.getProperty('GITHUB_REPO'),branch=props.getProperty('GITHUB_BRANCH')||'main';
-  if(!token||!owner||!repo)throw new Error('Propriétés GitHub manquantes');
+  if(!token||!owner||!repo)throw new Error('Missing GitHub script properties');
   const api='https://api.github.com/repos/'+owner+'/'+repo+'/contents/'+CSV_PATH;
   const headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   const get=UrlFetchApp.fetch(api+'?ref='+encodeURIComponent(branch),{headers:headers,muteHttpExceptions:true});
-  if(get.getResponseCode()!==200)throw new Error('Lecture CSV GitHub : HTTP '+get.getResponseCode());
+  if(get.getResponseCode()!==200)throw new Error('GitHub CSV read failed: HTTP '+get.getResponseCode());
   const obj=JSON.parse(get.getContentText()),csv=Utilities.newBlob(Utilities.base64Decode(obj.content.replace(/\n/g,''))).getDataAsString();
   const lines=csv.trim().split(/\r?\n/);let seq=1;lines.slice(1).forEach(l=>{const n=Number(l.split(',')[0]);if(Number.isFinite(n))seq=Math.max(seq,n+1);});
   const id=designation_(r.ra,r.dec),num='DSX-'+new Date().getFullYear()+'-'+('0000'+seq).slice(-4);
-  const row=[seq,id,r.ra,r.dec,'','','',proposer,new Date().toISOString().slice(0,10),'à examiner',''];
+  const row=[seq,id,r.ra,r.dec,'','','',submittedBy,'',new Date().toISOString().slice(0,10),'review'];
   const updated=csv.trimEnd()+'\n'+row.map(csvEscape_).join(',')+'\n';
   const payload={message:'Add candidate '+num,branch:branch,sha:obj.sha,content:Utilities.base64Encode(updated,Utilities.Charset.UTF_8)};
   const put=UrlFetchApp.fetch(api,{method:'put',contentType:'application/json',headers:headers,payload:JSON.stringify(payload),muteHttpExceptions:true});
-  if(put.getResponseCode()<200||put.getResponseCode()>=300)throw new Error('Commit GitHub : HTTP '+put.getResponseCode());
+  if(put.getResponseCode()<200||put.getResponseCode()>=300)throw new Error('GitHub commit failed: HTTP '+put.getResponseCode());
 }
 function csvEscape_(v){v=String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
 function designation_(ra,dec){const z=Math.PI/180,dd=dec,hh=ra/15;const H=Math.floor(hh),M=Math.floor((hh-H)*60),S=((hh-H)*60-M)*60;const sign=dd>=0?'+':'-',ad=Math.abs(dd),D=Math.floor(ad),m=Math.floor((ad-D)*60),s=Math.round(((ad-D)*60-m)*60);return 'DSX J'+('0'+H).slice(-2)+('0'+M).slice(-2)+S.toFixed(1).padStart(4,'0')+sign+('0'+D).slice(-2)+('0'+m).slice(-2)+('0'+s).slice(-2);}

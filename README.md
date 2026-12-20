@@ -7,7 +7,7 @@ Projet indépendant de candidates d’étoiles à creux à partir de données pu
 `index.html` (site autonome), `catalogue.csv` (en-tête seulement), `verify.py` (analyse complète), `seed.py` (import VizieR crédité), `apps_script.gs`, `.github/workflows/nuit.yml`, modèles d’e-mails/forums et licence MIT.
 
 Le CSV a l’en-tête demandé **avec une colonne de crédit supplémentaire obligatoire** :
-`seq,id,ra,dec,creux,duree,wise,propose_par,date,statut,decouvreur_litterature`.
+`seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status`.
 Les valeurs de mesure par critère sont dans le CSV de sortie de `verify.py` (rapport d’audit). Le CSV principal ne possède pas de colonnes pour chaque mesure individuelle, afin de préserver son schéma court.
 
 ## Règles d’analyse figées
@@ -16,9 +16,9 @@ Les valeurs de mesure par critère sont dans le CSV de sortie de `verify.py` (ra
 - Référence par bande : médiane des magnitudes. `MAD = médiane(|mag − médiane|)`, `σ = max(1,4826 × MAD, 0,02 mag)`. Seuil de creux = `mag ≥ médiane + max(0,5 mag, 4σ)`.
 - Un épisode regroupe les points de creux consécutifs espacés d’au plus 1 jour ; épisode admissible s’il a au moins deux points et une durée (dernier − premier) strictement supérieure à 1 jour.
 - Critère répétition : au moins deux épisodes au total et au moins un épisode dans chaque bande.
-- Achromaticité : différence des amplitudes ≤ 0,1 mag, seulement si la fenêtre a au moins deux points dans **chaque** bande. Comme g et r ne sont pas simultanés, fenêtres élargies d’un jour de part et d’autre ; si le nombre de points est insuffisant, c’est non évaluable → « à examiner », jamais rejeté pour cette seule raison.
+- Achromaticité : différence des amplitudes ≤ 0,1 mag, seulement si la fenêtre a au moins deux points dans **chaque** bande. Comme g et r ne sont pas simultanés, fenêtres élargies d’un jour de part et d’autre ; si le nombre de points est insuffisant, c’est non évaluable → `review`, never `rejected` for this reason alone.
 - Périodicité : Lomb–Scargle séparé en g et r sur magnitudes centrées sur leur propre médiane. Périodique si FAP < 1 % et au moins deux cycles couverts. Recherche limitée aux périodes de 0,1 jour à la moitié de la base temporelle ; cette borne et l’échantillonnage restreignent la portée du test.
-- Statuts : `retenu`, `à examiner`, `rejeté`. La fonction Apps Script est délibérément **provisoire** (critères 1, 3 et 5 seulement ; elle ne teste ni la couleur finale ni Lomb–Scargle). Seul `verify.py` fournit un verdict complet. Les mesures, seuils, nombres de points/épisodes, FAP et détails couleur sont écrits dans le CSV de sortie.
+- Statuts : `accepted`, `review`, `rejected`. La fonction Apps Script est délibérément **provisoire** (critères 1, 3 et 5 seulement ; elle ne teste ni la couleur finale ni Lomb–Scargle). Seul `verify.py` fournit un verdict complet. Les mesures, seuils, nombres de points/épisodes, FAP et détails couleur sont écrits dans le CSV de sortie.
 
 ## A. Tests locaux / Google Colab — avant toute publication
 
@@ -30,15 +30,15 @@ Les valeurs de mesure par critère sont dans le CSV de sortie de `verify.py` (ra
    from verify import verdict
    verdict(166.59504, 95.0)
    ```
-   Attendu : `rejeté`, raison `coordonnées invalides` — aucun appel réseau.
+   Expected: `rejected`, reason `Invalid coordinates` — no network request.
 5. Tester A puis B (appels réseau IRSA) :
    ```python
    verdict(167.28500, 0.70733)
    verdict(256.21817, 16.87553)
    ```
-   Attendu : `rejeté` au critère 1 (pas de creux admissible). Ces contrôles dépendent du service et de l’état courant des données ; si IRSA échoue, le résultat n’est pas un verdict scientifique : relancer plus tard et conserver l’erreur.
+   Expected: `rejected` on criterion 1 (no qualifying dip). Ces contrôles dépendent du service et de l’état courant des données ; si IRSA échoue, le résultat n’est pas un verdict scientifique : relancer plus tard et conserver l’erreur.
 6. Pour obtenir un fichier : `!python verify.py --ra 167.28500 --dec 0.70733 --output test.csv` puis panneau **Fichiers** → menu ⋮ de `test.csv` → **Télécharger**.
-7. Inspecter chaque mesure. Ne pas réinterpréter « à examiner » comme « retenu ». Un rejet automatique doit aussi être contrôlé si le service ou les données sont incomplets.
+7. Inspecter chaque mesure. Do not interpret `review` as `accepted`. Un rejet automatique doit aussi être contrôlé si le service ou les données sont incomplets.
 
 Les deux premières étoiles sont des contrôles de régression fournis par le porteur du projet, pas des objets inventés par ce dépôt. Elles servent à vérifier que les éruptions (pics de luminosité) ne sont pas confondues avec des creux.
 
@@ -62,9 +62,9 @@ Les deux premières étoiles sont des contrôles de régression fournis par le p
 6. Dans la feuille, ouvrir **Extensions** → **Apps Script**. Effacer le contenu du fichier, coller `apps_script.gs`, cliquer **Enregistrer**.
 7. Dans Apps Script, **Paramètres du projet** (engrenage) → **Propriétés du script** → **Ajouter une propriété de script**. Créer `GITHUB_OWNER=dsxastro`, `GITHUB_REPO=dsxastro.github.io`, `GITHUB_BRANCH=main`, `PROJECT_EMAIL=dsx.catalogue@gmail.com`, et seulement après l’étape Sécurité ci-dessous `GITHUB_TOKEN`.
 8. Dans Apps Script, choisir la fonction `onFormSubmit` → **Déclencheurs** (icône horloge) → **Ajouter un déclencheur** : fonction `onFormSubmit`, source **Depuis le formulaire**, type **Lors de l’envoi du formulaire** → **Enregistrer**. Autoriser les accès Google affichés.
-9. Garder `const TEST = true;`. Envoyer une réponse test via le formulaire. Dans Apps Script → **Exécutions**, ouvrir l’exécution et consulter les journaux. Avec TEST, aucun e-mail ni commit n’est effectué : seuls des journaux sont écrits.
-10. Vérifier que mauvais RA/Dec est rejeté, et que les propositions acceptables sont signalées provisoirement `à examiner`. Le script n’enregistre pas un objet comme « retenu » sur la seule base des 3 critères rapides.
-11. Seulement après tests et examen du script, basculer `TEST` à `false`. Les mails et écritures GitHub deviennent alors réels. Sur commit, l’objet est ajouté au CSV avec statut `à examiner`, pas `retenu` ; compléter les mesures et le verdict final après `verify.py`.
+9. Garder `const TEST = true;`. Envoyer une réponse test via le formulaire. Dans Apps Script → **Executions**, ouvrir l’exécution et consulter les journaux. Avec TEST, aucun e-mail ni commit n’est effectué : seuls des journaux sont écrits.
+10. Vérifier que mauvais RA/Dec est rejeté, et que les propositions acceptables sont marked provisionally as `review`. Le script n’enregistre pas un objet comme « retenu » sur la seule base des 3 critères rapides.
+11. Seulement après tests et examen du script, basculer `TEST` à `false`. Les mails et écritures GitHub deviennent alors réels. Sur commit, l’objet est ajouté au CSV avec status `review`, not `accepted` ; compléter les mesures et le verdict final après `verify.py`.
 
 **Important :** le déclencheur doit être installé par le propriétaire du formulaire. Ne partagez pas le formulaire public avant de tester la feuille et le déclencheur.
 
@@ -93,7 +93,7 @@ Le fichier `.github/workflows/nuit.yml` vérifie le catalogue public tous les jo
 2. Installer Python puis `pip install astroquery astropy`.
 3. Lancer avec identifiant et colonnes réellement consultés, par exemple :
    `python seed.py --catalogue IDENTIFIANT_VIZIER --auteur "Auteurs et al. (année)" --ra-col RAJ2000 --dec-col DEJ2000 --output seed.csv`
-4. `seed.csv` marque chaque entrée `à examiner`, avec `decouvreur_litterature` renseigné. Vérifier la source, les doublons et les coordonnées avant toute fusion. Le script ne déclare aucune mesure de creux, aucun statut `retenu` et ne prétend pas qu’un travail publié est celui du proposant.
+4. `seed.csv` marks each entry `review`, avec `literature_discoverer` renseigné. Vérifier la source, les doublons et les coordonnées avant toute fusion. Le script ne déclare aucune mesure de creux, no `accepted` status et ne prétend pas qu’un travail publié est celui du proposant.
 
 ## G. Limites connues
 

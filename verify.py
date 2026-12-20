@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Vérification ZTF. Python 3.10+ ; pip install numpy astropy.
 Exemple : python verify.py --ra 167.28500 --dec 0.70733 --output verdict.csv
-Attention : évaluation automatisée exploratoire, non confirmation scientifique.
+Automated exploratory assessment only; not scientific confirmation.
 """
 import argparse, csv, io, math, sys, urllib.parse, urllib.request
 from collections import defaultdict
@@ -58,7 +58,7 @@ def assess_band(rows):
 
 def verdict(ra,dec):
     if not math.isfinite(ra) or not math.isfinite(dec) or not 0<=ra<360 or not -90<=dec<=90:
-        return {'verdict':'rejeté','raison':'coordonnées invalides','ra':ra,'dec':dec}
+        return {'status':'rejected','reason':'Invalid coordinates','ra':ra,'dec':dec}
     data={b:fetch(ra,dec,b) for b in ('g','r')}
     a={b:assess_band(data[b]) for b in data}
     total=sum(len(a[b]['episodes']) for b in a)
@@ -80,27 +80,27 @@ def verdict(ra,dec):
     evaluable=bool(color_tests); c2=all(color_tests) if evaluable else None
     periodic_values=[a[b]['periodic'] for b in ('g','r')]
     c4=False if any(v is True for v in periodic_values) else (True if all(v is False for v in periodic_values) else None)
-    crit={'c1_creux':c1,'c2_achromatique':c2,'c3_duree':c3,'c4_non_periodique':c4,'c5_repetition':c5}
-    if not c1 or not c3 or not c5 or c2 is False or c4 is False: status='rejeté'
-    elif all(v is True for v in crit.values()): status='retenu'
-    else: status='à examiner'
-    result={'verdict':status,'ra':ra,'dec':dec,**crit,'points_g':a['g']['n'],'points_r':a['r']['n'],'mediane_g':a['g']['median'],'mediane_r':a['r']['median'],'sigma_g':a['g']['sigma'],'sigma_r':a['r']['sigma'],'seuil_g':a['g']['threshold'],'seuil_r':a['r']['threshold'],'episodes_g':len(a['g']['episodes']),'episodes_r':len(a['r']['episodes']),'profondeur_max_g':a['g']['depth'],'profondeur_max_r':a['r']['depth'],'fap_g':a['g']['fap'],'fap_r':a['r']['fap'],'details_couleur':'; '.join(color_details),'raison':'couleur ou périodicité non évaluable' if status=='à examiner' else ''}
+    crit={'criterion_1_dip':c1,'criterion_2_achromatic':c2,'criterion_3_duration':c3,'criterion_4_non_periodic':c4,'criterion_5_repeated':c5}
+    if not c1 or not c3 or not c5 or c2 is False or c4 is False: status='rejected'
+    elif all(v is True for v in crit.values()): status='accepted'
+    else: status='review'
+    result={'status':status,'ra':ra,'dec':dec,**crit,'g_points':a['g']['n'],'r_points':a['r']['n'],'g_median':a['g']['median'],'r_median':a['r']['median'],'g_sigma':a['g']['sigma'],'r_sigma':a['r']['sigma'],'g_threshold':a['g']['threshold'],'r_threshold':a['r']['threshold'],'g_episodes':len(a['g']['episodes']),'r_episodes':len(a['r']['episodes']),'g_max_depth':a['g']['depth'],'r_max_depth':a['r']['depth'],'g_false_alarm_probability':a['g']['fap'],'r_false_alarm_probability':a['r']['fap'],'color_details':'; '.join(color_details),'reason':'Color or periodicity not evaluable' if status=='review' else ''}
     return result
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--ra',type=float); p.add_argument('--dec',type=float); p.add_argument('--input',help='CSV contenant ra,dec ; vérifie chaque ligne'); p.add_argument('--output',default='verdict.csv'); args=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--ra',type=float); p.add_argument('--dec',type=float); p.add_argument('--input',help='CSV with ra,dec columns; verify each row'); p.add_argument('--output',default='verdict.csv'); args=p.parse_args()
     if args.input:
         with open(args.input,encoding='utf-8-sig',newline='') as f: targets=list(csv.DictReader(f))
         results=[]
         for row in targets:
             try: results.append(verdict(float(row['ra']),float(row['dec'])))
-            except Exception as e: results.append({'ra':row.get('ra',''),'dec':row.get('dec',''),'verdict':'à examiner','raison':f'{type(e).__name__}: {e}'})
+            except Exception as e: results.append({'ra':row.get('ra',''),'dec':row.get('dec',''),'status':'review','reason':f'{type(e).__name__}: {e}'})
     elif args.ra is not None and args.dec is not None:
         try: results=[verdict(args.ra,args.dec)]
-        except Exception as e: results=[{'verdict':'à examiner','ra':args.ra,'dec':args.dec,'raison':f'erreur de récupération/analyse : {type(e).__name__}: {e}'}]
-    else: p.error('fournir --input ou les deux options --ra et --dec')
-    fields=list(dict.fromkeys(k for r in results for k in r)) or ['ra','dec','verdict','raison']
+        except Exception as e: results=[{'status':'review','ra':args.ra,'dec':args.dec,'reason':f'Data retrieval or analysis error: {type(e).__name__}: {e}'}]
+    else: p.error('provide --input or both --ra and --dec')
+    fields=list(dict.fromkeys(k for r in results for k in r)) or ['ra','dec','status','reason']
     with open(args.output,'w',newline='',encoding='utf-8') as f:
         w=csv.DictWriter(f,fieldnames=fields); w.writeheader(); w.writerows(results)
-    print(f'{len(results)} verdict(s) — fichier : {args.output}')
+    print(f'{len(results)} result(s) written to {args.output}')
 if __name__=='__main__': main()

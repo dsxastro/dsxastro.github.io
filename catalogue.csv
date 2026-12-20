@@ -1,1 +1,1 @@
-seq,id,ra,dec,creux,duree,wise,propose_par,date,statut,decouvreur_litterature
+seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status
