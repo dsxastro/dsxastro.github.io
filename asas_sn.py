@@ -9,6 +9,12 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+from urllib.error import HTTPError, URLError
+
+ASAS_SN_TIMEOUT_SECONDS = 60
+ASAS_SN_ATTEMPTS = 3
+ASAS_SN_BACKOFF_SECONDS = 5
+LAST_ATTEMPTS = 0
 
 LOG = logging.getLogger(__name__)
 BASE = 'https://asassn-v3.ifa.hawaii.edu'
@@ -17,18 +23,22 @@ _USER_AGENT = 'DISCO-DSX public-data verifier'
 
 
 def _get(url):
-    delay = 0.5
-    for attempt in range(2):
+    global LAST_ATTEMPTS
+    delay = ASAS_SN_BACKOFF_SECONDS
+    LAST_ATTEMPTS = 0
+    for attempt in range(ASAS_SN_ATTEMPTS):
+        LAST_ATTEMPTS = attempt + 1
         try:
             with _SEMAPHORE:
                 req = urllib.request.Request(url, headers={'User-Agent': _USER_AGENT})
-                with urllib.request.urlopen(req, timeout=120) as response:
+                with urllib.request.urlopen(req, timeout=ASAS_SN_TIMEOUT_SECONDS) as response:
                     return response.read()
-        except Exception:
-            if attempt:
+        except (TimeoutError, URLError, HTTPError) as exc:
+            retryable = (isinstance(exc, HTTPError) and 500 <= exc.code <= 599) or (isinstance(exc, URLError) and not isinstance(exc, HTTPError)) or isinstance(exc, TimeoutError)
+            if not retryable or attempt + 1 >= ASAS_SN_ATTEMPTS:
                 raise
             time.sleep(delay)
-            delay *= 2
+            delay = 15
 
 
 def resolve(ra, dec):
