@@ -13,6 +13,93 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Configuration diagnostics (first step)
+        env:
+          DISCO_QUEUE_CSV_URL: ${{ vars.DISCO_QUEUE_CSV_URL }}
+          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
+          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import os
+          entries = [
+              ('DISCO_QUEUE_CSV_URL', 'variable', os.environ.get('DISCO_QUEUE_CSV_URL', '')),
+              ('DISCO_GATEWAY_URL', 'secret', os.environ.get('DISCO_GATEWAY_URL', '')),
+              ('DISCO_WORKER_SECRET', 'secret', os.environ.get('DISCO_WORKER_SECRET', '')),
+          ]
+          print('| Configuration | Type | Status | Value |')
+          print('|---|---|---|---|')
+          for name, kind, value in entries:
+              status = 'present' if value.strip() else 'absent'
+              display = ('***' if kind == 'secret' else '<configured>') if status == 'present' else '—'
+              print(f'| {name} | {kind} | {status} | {display} |')
+          PY
+      - name: Validate and check published QueuePublic CSV
+        id: queue_preflight
+        env:
+          DISCO_QUEUE_CSV_URL: ${{ vars.DISCO_QUEUE_CSV_URL }}
+          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
+          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
+        run: |
+          python3 - <<'PY'
+          import csv, io, os, sys
+          from urllib.request import Request, urlopen
+          from urllib.parse import urlparse
+
+          variable = 'DISCO_QUEUE_CSV_URL'
+          url = os.environ.get(variable, '').strip()
+          notice = 'queue URL not configured, nothing to process'
+          if not url:
+              print(notice)
+              sys.exit(0)
+          try:
+              parsed = urlparse(url)
+              if parsed.scheme != 'https' or not parsed.netloc or not parsed.hostname:
+                  raise ValueError('must be a valid HTTPS URL to the published QueuePublic CSV tab')
+          except Exception as exc:
+              print(f'{variable}: {exc}; expected a valid https:// URL to the published QueuePublic CSV tab')
+              print(notice)
+              sys.exit(0)
+
+          gateway_name = 'DISCO_GATEWAY_URL'
+          gateway = os.environ.get(gateway_name, '').strip()
+          if not gateway:
+              print(f'{gateway_name}: missing; expected the deployed Apps Script web-app /exec URL')
+              print(notice)
+              sys.exit(0)
+          try:
+              parsed_gateway = urlparse(gateway)
+              if parsed_gateway.scheme != 'https' or not parsed_gateway.netloc or not parsed_gateway.hostname:
+                  raise ValueError('must be a valid HTTPS URL to the deployed Apps Script web app ending in /exec')
+          except Exception as exc:
+              print(f'{gateway_name}: {exc}; expected a valid https:// Apps Script web-app /exec URL')
+              print(notice)
+              sys.exit(0)
+
+          secret_name = 'DISCO_WORKER_SECRET'
+          if not os.environ.get(secret_name, '').strip():
+              print(f'{secret_name}: missing; expected the same secret as Apps Script WORKER_SECRET')
+              print(notice)
+              sys.exit(0)
+
+          try:
+              request = Request(url, headers={'User-Agent': 'DISCO GitHub Actions queue preflight'})
+              with urlopen(request, timeout=30) as response:
+                  text = response.read().decode('utf-8-sig', 'replace')
+              rows = list(csv.reader(io.StringIO(text)))
+              expected_header = ['seq','id','ra','dec','submitted_by','gaia_source_id','precheck_status','precheck_reason','attempt']
+              if not rows or rows[0] != expected_header:
+                  print(f'{variable}: URL must return the published QueuePublic CSV with header: {\",\".join(expected_header)}')
+                  print(notice)
+                  sys.exit(0)
+              if not any(any(cell.strip() for cell in row) for row in rows[1:]):
+                  print('QueuePublic is empty, nothing to process')
+                  sys.exit(0)
+              print('QueuePublic URL validated; entries are available for leased processing.')
+          except Exception as exc:
+              print(f'{variable}: could not read the published QueuePublic CSV ({type(exc).__name__}: {exc})')
+              print(notice)
+              sys.exit(0)
+          PY
       - uses: actions/checkout@v4
         with:
           ref: main
