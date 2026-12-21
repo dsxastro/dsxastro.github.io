@@ -1,0 +1,1 @@
+seq,id,ra,dec,submitted_by,gaia_source_id,status,created_at,lease_owner,lease_until,attempts,precheck_status,precheck_reason,decision_status,decision_reason,measured_values,review_state,respondent_email,submission_key,ack_state

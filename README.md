@@ -1,100 +1,111 @@
-# DISCO / DSX — mise en place (débutant)
+# DISCO / DSX — batch verification setup
 
-Projet indépendant de candidates d’étoiles à creux à partir de données publiques. **Une sortie automatique n’est ni une découverte confirmée ni une garantie.** Aucun mot de passe n’est collecté. Les règles ci-dessous sont celles validées par le responsable du projet.
+All public entries remain candidates until verified. The scientific threshold/schema are unchanged. **The queue itself is now a restricted Google Sheet, not a public Git-tracked CSV.** This avoids rewriting a growing queue file on every form submission. The public repository contains `catalogue.csv` and `decisions.csv` only.
 
-## Contenu
+## Architecture
 
-`index.html` (site autonome), `catalogue.csv` (en-tête seulement), `verify.py` (analyse complète), `seed.py` (import VizieR crédité), `apps_script.gs`, `.github/workflows/nuit.yml`, modèles d’e-mails/forums et licence MIT.
+```text
+Google Form
+  └─ spreadsheet submit trigger (Apps Script door)
+       ├─ validates consent, names and coordinates
+       ├─ one Gaia DR3 TAP cone check (3 arcsec)
+       ├─ adds a private Queue row; emails “received, processing”
+       └─ no ZTF query and no per-submission GitHub commit
 
-Le CSV utilise l’en-tête :
-`seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status`.
-`seq` est le numéro complet de fiche au format `DSX-YYYY-NNNN`, remis à `0001` chaque année ; `id` est la désignation permanente fondée sur les coordonnées. `submitted_by` contient uniquement Prénom + Nom, jamais l’adresse e-mail. Le courriel sert à répondre au proposant et n’est pas écrit dans le dépôt public. Les valeurs de mesure par critère figurent dans le CSV de sortie de `verify.py`.
+Private Google Sheet ── atomic LockService lease ──┬─ GitHub Actions every 15 min
+                                                   │    ├─ claim <=50 rows
+                                                   │    ├─ verify with <=3 worker threads
+                                                   │    └─ one commit: catalogue.csv + decisions.csv
+                                                   └─ Apps Script fallback if stale
+                                                        └─ <=4-minute resumable slices
 
-## Règles d’analyse figées
+Apps Script email trigger polls public decisions.csv, joins seq to private Delivery tab,
+claims each email at-most-once, then emails submitter or project reviewer.
+```
 
-- Filtre qualité : `(catflags & 32768) == 0` (parenthèses essentielles).
-- Référence par bande : médiane des magnitudes. `MAD = médiane(|mag − médiane|)`, `σ = max(1,4826 × MAD, 0,02 mag)`. Seuil de creux = `mag ≥ médiane + max(0,5 mag, 4σ)`.
-- Un épisode regroupe les points de creux consécutifs espacés d’au plus 1 jour ; épisode admissible s’il a au moins deux points et une durée (dernier − premier) strictement supérieure à 1 jour.
-- Critère répétition : au moins deux épisodes au total et au moins un épisode dans chaque bande.
-- Achromaticité : différence des amplitudes ≤ 0,1 mag, seulement si la fenêtre a au moins deux points dans **chaque** bande. Comme g et r ne sont pas simultanés, fenêtres élargies d’un jour de part et d’autre ; si le nombre de points est insuffisant, c’est non évaluable → `review`, never `rejected` for this reason alone.
-- Périodicité : Lomb–Scargle séparé en g et r sur magnitudes centrées sur leur propre médiane. Périodique si FAP < 1 % et au moins deux cycles couverts. Recherche limitée aux périodes de 0,1 jour à la moitié de la base temporelle ; cette borne et l’échantillonnage restreignent la portée du test.
-- Statuts : `accepted`, `review`, `rejected`. La fonction Apps Script est délibérément **provisoire** (critères 1, 3 et 5 seulement ; elle ne teste ni la couleur finale ni Lomb–Scargle). Seul `verify.py` fournit un verdict complet. Les mesures, seuils, nombres de points/épisodes, FAP et détails couleur sont écrits dans le CSV de sortie.
+### Data contracts and privacy
 
-## A. Tests locaux / Google Colab — avant toute publication
+- `catalogue.csv` header remains exactly `seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status`.
+- `decisions.csv` header: `seq,status,reason,measured_values`. One latest decision per `seq`; measured values are JSON encoded within the CSV field.
+- Queue data is in the private Sheet tab `Queue`, created by Apps Script. Its fixed columns are `seq,id,ra,dec,submitted_by,gaia_source_id,status,created_at,lease_owner,lease_until,attempts,precheck_status,precheck_reason,decision_status,decision_reason,measured_values,review_state,respondent_email,submission_key,ack_state`. This replaces the proposed `queue/queue.csv`; the queue is intentionally not public. It contains lease fields and the respondent email. The Actions claim response deliberately omits the email.
+- `Delivery` is a private Sheet tab holding email recipients and delivery state. Neither tab should be shared publicly.
+- `submitted_by` is First name + Last name only. No email address is written to any GitHub file.
+- `seq` is assigned on form submission as `DSX-YYYY-NNNN`; numbers are not reused within the year, including for rejected/reviewed submissions.
+- The old root/nightly workflow is removed. Use only `.github/workflows/verify.yml`.
 
-1. Ouvrir [colab.research.google.com](https://colab.research.google.com) → **Nouveau notebook**.
-2. Dans une cellule, exécuter : `!pip -q install numpy astropy`.
-3. Importer `verify.py` : panneau gauche **Fichiers** → **Importer dans la session** → choisir ce fichier depuis le ZIP décompressé (ou téléverser le ZIP et décompresser).
-4. Tester les coordonnées invalides :
-   ```python
-   from verify import verdict
-   verdict(166.59504, 95.0)
-   ```
-   Expected: `rejected`, reason `Invalid coordinates` — no network request.
-5. Tester A puis B (appels réseau IRSA) :
-   ```python
-   verdict(167.28500, 0.70733)
-   verdict(256.21817, 16.87553)
-   ```
-   Expected: `rejected` on criterion 1 (no qualifying dip). Ces contrôles dépendent du service et de l’état courant des données ; si IRSA échoue, le résultat n’est pas un verdict scientifique : relancer plus tard et conserver l’erreur.
-6. Pour obtenir un fichier : `!python verify.py --ra 167.28500 --dec 0.70733 --output test.csv` puis panneau **Fichiers** → menu ⋮ de `test.csv` → **Télécharger**.
-7. Inspecter chaque mesure. Do not interpret `review` as `accepted`. Un rejet automatique doit aussi être contrôlé si le service ou les données sont incomplets.
+### Verification and limits
 
-Les deux premières étoiles sont des contrôles de régression fournis par le porteur du projet, pas des objets inventés par ce dépôt. Elles servent à vérifier que les éruptions (pics de luminosité) ne sont pas confondues avec des creux.
+The batch worker reuses `verify.py`; its five criteria, thresholds and status semantics remain unchanged. A transient HTTP 503 or timeout gets one retry after a two-second delay; other failures become `review` with the error measured in `measured_values`. A run accepts at most 50 queue rows. The workflow runs three parallel object verifications, leaving one slot for the single-object Apps Script fallback, so the intended combined ceiling is four in-flight verification objects/IRSA request paths. The worker's hard daily claim cap is 1,200; Apps Script fallback is capped at 80/day.
 
-## B. Publier le site sur GitHub Pages (clics dans l’ordre)
+**The canonical Python verifier in GitHub Actions is the sole write authority for `catalogue.csv`; the Apps Script fallback is read-only with respect to scientific truth.** The fallback and human-review UI are not catalogue authorities: a reviewer-approved acceptance is also routed to `awaiting-canonical`. The fallback is a bounded JavaScript port and emits only provisional decisions. A fallback `accepted` becomes `provisional-accept` in `decisions.csv`, is marked `provisional:true` inside `measured_values`, remains in `awaiting-canonical` review, and is never emailed as accepted or written to `catalogue.csv`. When Actions returns, it claims every `awaiting-canonical` row and re-verifies it with `verify.py`; only that canonical result may update the catalogue. A provisional rejection remains a rejection for submitter messaging, is marked `provisional:true` for audit, and does not alter catalogue contents. Other fallback outcomes remain review/pending as applicable. Apps Script cannot run for 45 minutes in one execution: the fallback stops at four minutes and resumes on later 15-minute triggers. It is recovery capacity, not a 1,000/day substitute for Actions.
 
-1. Décompresser le ZIP sur l’ordinateur.
-2. Ouvrir `https://github.com/dsxastro/dsxastro.github.io` et vérifier que le compte connecté est `dsxastro`.
-3. Cliquer **Add file** → **Upload files**.
-4. Glisser-déposer le contenu du dossier décompressé (y compris `.github`). Ne pas téléverser le dossier parent comme sous-dossier.
-5. Cliquer **Commit changes** → confirmer sur la branche `main`.
-6. Ouvrir **Settings** → **Pages** ; choisir **Deploy from a branch**, branche `main`, dossier `/ (root)`, puis **Save**. Si déjà configuré, ne rien changer.
-7. Attendre la fin de **Actions** → workflow Pages (si présent) puis ouvrir `https://dsxastro.github.io`.
+GitHub Contents API updates require a read for the current file SHA plus a conditional PUT; a conflict triggers a re-read/retry. GitHub Actions uses one Git commit for both public CSVs. The private Sheet lease claim is atomic under `LockService`; a lease lasts 90 minutes. A valid lease is never reclaimed. Expired work can be retried, while CSV upserts by `seq` and a 3-arcsecond positional check prevent duplicate catalogue rows.
 
-## C. Formulaire de propositions (identité Google vérifiée)
+Email uses **at-most-once** delivery: the private outbox row is changed to `sending` before Gmail is called. This prevents duplicate messages, but a crash after that marker and before Gmail acceptance can lose an email. Do not blindly reset `sending`; inspect Gmail Sent first, then manually mark `sent` or reset to `pending`. This is the unavoidable trade-off without a transactional/idempotent email API.
 
-1. Ouvrir `https://forms.google.com` connecté au compte propriétaire du projet → **Formulaire vierge**.
-2. Titre : `Proposer une candidate DISCO / DSX`. Description : « Les candidates sont évaluées sur données publiques ; aucune découverte n’est affirmée. »
-3. **Paramètres** → **Réponses** → activer **Collecter les adresses e-mail** et **Limiter à une réponse** (Google peut exiger une connexion). Ne jamais demander ni stocker de mot de passe.
-4. Ajouter questions obligatoires : `RA (degrés)` (réponse courte, validation numérique 0 à 359.999…) ; `Dec (degrés)` (réponse courte, numérique −90 à 90) ; `Prénom` ; `Nom` ; une question de consentement obligatoire intitulée `Consentement` (ou `Consent` si le formulaire est en anglais), avec une case à cocher dont la valeur est exactement `Oui` (ou `Yes` en anglais). Ajouter une question non obligatoire `Référence / justification` et une question non obligatoire `WISE (lien ou mesure)` ; WISE n’est pas un critère obligatoire. The script accepts French or English coordinate/name/consent field labels.
-5. Onglet **Réponses** → icône verte Sheets → **Créer une feuille de calcul**.
-6. Dans la feuille, ouvrir **Extensions** → **Apps Script**. Effacer le contenu du fichier, coller `apps_script.gs`, cliquer **Enregistrer**.
-7. Dans Apps Script, **Paramètres du projet** (engrenage) → **Propriétés du script** → **Ajouter une propriété de script**. Créer `GITHUB_OWNER=dsxastro`, `GITHUB_REPO=dsxastro.github.io`, `GITHUB_BRANCH=main`, `PROJECT_EMAIL=dsx.catalogue@gmail.com`, et seulement après l’étape Sécurité ci-dessous `GITHUB_TOKEN`.
-8. Dans Apps Script, choisir la fonction `onFormSubmit` → **Déclencheurs** (icône horloge) → **Ajouter un déclencheur** : fonction `onFormSubmit`, source **Depuis le formulaire**, type **Lors de l’envoi du formulaire** → **Enregistrer**. Autoriser les accès Google affichés.
-9. Garder `const TEST = true;`. Envoyer une réponse test via le formulaire. Dans Apps Script → **Executions**, ouvrir l’exécution et consulter les journaux. Avec TEST, aucun e-mail ni commit n’est effectué : seuls des journaux sont écrits.
-10. Vérifier que mauvais RA/Dec est rejeté, et que les propositions acceptables sont marked provisionally as `review`. Le script n’enregistre pas un objet comme « retenu » sur la seule base des 3 critères rapides.
-11. Seulement après tests et examen du script, basculer `TEST` à `false`. Les mails et écritures GitHub deviennent alors réels. Sur commit, l’objet est ajouté au CSV avec status `review`, not `accepted` ; compléter les mesures et le verdict final après `verify.py`.
+A single public `decisions.csv` grows continuously. GitHub/Apps Script file-size and API limits mean this file cannot grow forever at 1,000/day. Archive old decisions and adjust the email poller before it approaches the repository/API response limit; this implementation does not claim indefinite 1,000/day scaling.
 
-**Important :** le déclencheur doit être installé par le propriétaire du formulaire. Ne partagez pas le formulaire public avant de tester la feuille et le déclencheur.
+### Failure modes and recovery
 
-## D. Sécurité — jeton GitHub minimal, expiration et révocation
+- **Action fails after claiming:** rows remain `processing` until `lease_until`. Do not edit them during a valid lease. After 90 minutes, the next claim may recover them. A rerun is safe: public files are upserted by sequence and email outbox keys are unique.
+- **Fallback vs Actions race:** `LockService` serializes claim writes; a row with a valid lease is skipped. A stale worker cannot complete rows after ownership changes.
+- **Git push/commit fails:** do not mark queue rows done. The lease expires; re-run Actions manually using **Actions → DISCO batch verification → Run workflow**. The next run re-reads current repository files and upserts results.
+- **Email row stuck at `sending`:** inspect Gmail Sent and then manually update the private Delivery tab as described above; never reset automatically.
+- **Review email:** YES/NO links contain `REVIEW_SECRET`, but GET only renders a confirmation page; the decision is applied on POST. If a link is invalid, check the Web App deployment URL and secret property.
+- **Actions unavailable:** the fallback begins after a queued row is over two hours old or the latest repository commit is over two hours old. It processes only work without a live lease. After Actions return, manually run the workflow to drain backlog.
+- **Gaia TAP unavailable/no source:** the source check failure is recorded as a precheck rejection; no ZTF requests are made for that row.
 
-Ne créez ce jeton qu’après avoir lu le code. Il autorise un commit sur le dépôt ; il ne doit jamais apparaître dans Git, un formulaire, un e-mail ou une capture d’écran. Les noms de menus GitHub peuvent évoluer.
+### Concurrency controls
 
-1. GitHub → avatar en haut à droite → **Settings**.
-2. Menu gauche tout en bas → **Developer settings** → **Personal access tokens** → **Fine-grained tokens**.
-3. **Generate new token**. Note explicite (ex. `DISCO Apps Script`), expiration **90 days**.
-4. **Resource owner** : `dsxastro` ; **Repository access** : **Only select repositories** → sélectionner uniquement `dsxastro.github.io`.
-5. **Repository permissions** : **Contents** → **Read and write**. Laisser toutes les autres permissions à **No access**. Ne pas utiliser de jeton classique ni de droits d’administration.
-6. Cliquer **Generate token**, copier la valeur une fois. Dans Apps Script → **Paramètres du projet** → **Propriétés du script**, coller la valeur comme `GITHUB_TOKEN`. Ne pas l’ajouter au code.
-7. Noter dans son calendrier la date d’expiration (90 jours après émission). Au terme, l’automatisation GitHub échouera jusqu’au remplacement du jeton ; surveiller **Apps Script → Exécutions** et les notifications de GitHub Actions.
-8. Révocation : GitHub → avatar → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → sélectionner le jeton → **Revoke** / **Delete**. Puis Apps Script → propriétés du script → supprimer `GITHUB_TOKEN`. Révoquer immédiatement en cas d’exposition. Un jeton expiré ou révoqué doit être remplacé manuellement.
+- Workflow setting: `batch_verify.py --workers 3`; do not exceed 3 while the Apps Script fallback is enabled. Lower to 1–2 to reduce load. With fallback disabled, the batch can be raised to at most 4.
+- One Action workflow at a time (`concurrency.group`), batch cap 50, daily claim cap 1,200.
+- Apps Script fallback: one candidate at a time, 4-minute execution budget, 80/day cap, and 90-minute lease.
+- IRSA retry: one retry per object for 503/timeouts only. To lower pressure, reduce worker count or batch cap; do not remove the cap or retry bound.
 
-Le jeton n’est jamais requis en mode TEST. Les quotas Google (notamment limites d’e-mail et durée d’exécution) s’appliquent ; ce projet ne promet aucun fonctionnement sans interruption.
+## Installation checklist — exact order
 
-## E. Vérification nocturne GitHub Actions
+### 1. Prepare the Form and private spreadsheet
 
-Le fichier `.github/workflows/nuit.yml` vérifie le catalogue public tous les jours à 02:17 UTC (et manuellement). Il ne modifie pas le catalogue ; le CSV des verdicts est un artefact conservé par l’exécution. Ouvrir le dépôt → **Actions** → **Vérification nocturne DISCO** → choisir une exécution → **Artifacts**. Avec l’en-tête seul, aucun objet n’est analysé.
+1. Open `https://forms.google.com` while signed into the project account → **Blank form**.
+2. Add required fields: `RA (degrés)` (or `RA (degrees)`), `Dec (degrés)` (or `Dec (degrees)`), `Prénom`/`First name`, `Nom`/`Last name`, and a required single-option checkbox `Consentement`/`Consent`. Any non-empty consent answer counts as checked. Do not ask for a password.
+3. Form **Settings → Responses** → enable **Collect email addresses**. Keep the response Sheet private.
+4. Open **Responses → green Sheets icon → Create a new spreadsheet**. Note the spreadsheet ID from its URL.
 
-## F. Import contrôlé d’une publication (facultatif)
+### 2. Install Apps Script
 
-1. Repérer sur CDS/VizieR la table exacte et lire sa notice/article. La ligne de commande exige volontairement l’identifiant VizieR et les auteurs/année saisis par l’opérateur.
-2. Installer Python puis `pip install astroquery astropy`.
-3. Lancer avec identifiant et colonnes réellement consultés, par exemple :
-   `python seed.py --catalogue IDENTIFIANT_VIZIER --auteur "Auteurs et al. (année)" --ra-col RAJ2000 --dec-col DEJ2000 --output seed.csv`
-4. `seed.csv` marks each entry `review`, avec `literature_discoverer` renseigné. Vérifier la source, les doublons et les coordonnées avant toute fusion. Le script ne déclare aucune mesure de creux, no `accepted` status et ne prétend pas qu’un travail publié est celui du proposant.
+5. In the response Sheet, click **Extensions → Apps Script**. Replace the editor contents with `apps_script.gs` and click **Save**.
+6. In Apps Script, open **Project Settings (gear) → Script Properties → Add script property**. Add:
+   - `SPREADSHEET_ID` — response Sheet ID
+   - `PROJECT_EMAIL` — the private project/reviewer mailbox address (set only in Script Properties; do not paste into repository files)
+   - `GITHUB_OWNER` — `dsxastro`
+   - `GITHUB_REPO` — `dsxastro.github.io`
+   - `GITHUB_BRANCH` — `main`
+   - `GITHUB_TOKEN` — a fine-grained PAT for only this repo, **Contents: Read and write**
+   - `WORKER_SECRET` — random secret of at least 32 characters
+   - `REVIEW_SECRET` — separate random secret of at least 32 characters
+7. Keep `const TEST = true`. In Apps Script, click **Triggers (clock) → Add Trigger**. Choose `onFormSubmit`, source **From spreadsheet**, event type **On form submit** → **Save** and authorize.
+8. Submit a test form response. Check **Apps Script → Executions → Logs**. In TEST mode, there is no queue write, email, GitHub commit, or verification; logs omit the respondent email.
 
-## G. Limites connues
+### 3. Deploy the secured gateway/review Web App
 
-Pas d’analyse d’images/PSF/centroïdes/real-bogus : les cutouts pixel par pixel ZTF sont indisponibles dans l’environnement décrit. Les données ZTF saturent vers les étoiles brillantes (environ mag 13,5, valeur de contexte à considérer avec prudence). Gaia/WISE n’ajoutent pas automatiquement une confirmation. Les courbes peuvent être clairsemées ; un épisode ou une périodicité peut donc être manqué. Le script seed nécessite un identifiant VizieR exact et un crédit vérifié. Aucun résultat ni taux de succès n’est garanti.
+9. Click **Deploy → New deployment → Select type (gear) → Web app**. Set **Execute as: Me** and **Who has access: Anyone**; the worker API still requires `WORKER_SECRET`, and review actions require `REVIEW_SECRET`. Click **Deploy** and authorize.
+10. Copy the deployed URL ending in `/exec`. In **Project Settings → Script Properties**, add `WEB_APP_URL` with that value.
+11. Keep the response Sheet and `Queue`/`Delivery` tabs private. The tabs are created on first use.
+
+### 4. Configure GitHub Actions
+
+12. In GitHub, open `https://github.com/dsxastro/dsxastro.github.io` → **Settings → Secrets and variables → Actions → New repository secret**. Add `DISCO_GATEWAY_URL` (the `/exec` URL) and `DISCO_WORKER_SECRET` (same value as the Apps Script property).
+13. Upload/commit `.github/workflows/verify.yml`, `batch_verify.py`, `verify.py`, `catalogue.csv`, and `decisions.csv` at the repository root (workflow under `.github/workflows/`). Delete the obsolete `nuit.yml` workflow if it exists. Keep the repository's default branch `main`.
+14. In **Settings → Actions → General → Workflow permissions**, allow read and write permissions. The workflow uses the automatically supplied `GITHUB_TOKEN`; do not create a `GITHUB_TOKEN` repository secret.
+15. Open **Actions → DISCO batch verification → Run workflow**. While `TEST=true`, claim/complete operations are logged/no-op. Confirm the workflow does not create public rows.
+
+### 5. Install periodic email and fallback triggers; enable production
+
+16. In Apps Script, **Triggers → Add Trigger** for `sendDecisionEmails`, source **Time-driven**, type **Minutes timer**, interval **Every 15 minutes**. Repeat for `fallbackWorker`.
+17. Ensure GitHub Actions scheduled workflow is enabled; cron is every 15 minutes. Use **Actions → Run workflow** for manual batches.
+18. Only after auditing logs, confirming secrets, and checking the test spreadsheet, change `TEST` to `false` and save. The first live form submit performs Gaia TAP, queues privately, and acknowledges. Emails/commits are then real.
+19. For a simulated crash test, claim rows, stop before completion, set their `lease_until` to a past timestamp in the private Queue tab, then run the next worker; it should reclaim them with a new owner. Never shorten a production lease while a worker may still be running.
+
+### Secret handling
+
+Never put PATs, `WORKER_SECRET`, or `REVIEW_SECRET` in code or Git. The PAT belongs only in Apps Script Script Properties; `WORKER_SECRET` is in Script Properties and GitHub Actions Secrets; GitHub Actions' built-in `GITHUB_TOKEN` is supplied by GitHub. Revoke/replace the PAT immediately if exposed. Configure repository permission `Contents: Read and write` only, with 90-day expiry where available.
