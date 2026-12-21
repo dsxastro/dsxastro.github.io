@@ -9,7 +9,7 @@ import argparse, concurrent.futures, csv, json, math, os, random, socket, sys, t
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from verify import verdict
+from verify import AUTO_ACCEPT, verdict
 
 CATALOGUE_HEADER=['seq','id','ra','dec','dip_depth','dip_duration','wise_excess','submitted_by','literature_discoverer','date','status']
 DECISION_HEADER=['seq','status','reason','measured_values']
@@ -63,6 +63,8 @@ def verify_item(item):
             measured={k:v for k,v in analysis.items() if k not in ('status','reason','ra','dec')}
             measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id','')})
             status=analysis['status']
+            if status=='accepted' and not AUTO_ACCEPT:
+                status='review';analysis['status']='review';analysis['reason']='auto_accept_disabled'
             row=None
             if status=='accepted':
                 row={'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],

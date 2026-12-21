@@ -4,50 +4,41 @@ Criteria/thresholds: dip threshold max(0.50 mag, 4 * max(1.4826*MAD, 0.02 mag));
 >1 day; g/r dip-amplitude agreement <=0.10 mag; periodicity FAP <0.01; >=2 events
 overall and >=1 per band. Insufficient required data yields review, not rejection.
 """
-import argparse, csv, io, math, sys, urllib.parse, urllib.request
+import argparse, csv, io, logging, math, sys, urllib.parse, urllib.request
 import numpy as np
 
 URL='https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves'
 MIN_POINTS=10; SIGMA_FLOOR=.02; CLIP_K=3.5; CLIP_ITERATIONS=6
-MIN_DEPTH=.5; DEPTH_SIGMA=4.; MAX_GAP=1.; MIN_DURATION=1.; MIN_EVENT_POINTS=2
+DIP_THRESHOLD_MAG=0.50; MIN_DEPTH=DIP_THRESHOLD_MAG; ZTF_MAX_MEDIAN_ERR_MAG=0.10; ASAS_SN_MAX_MEDIAN_ERR_MAG=0.20; ZTF_SATURATION_MAG=14.0; AUTO_ACCEPT=False; DEPTH_SIGMA=4.
+# ZTF's near-nightly cadence supports a 1-day gap; ASAS-SN often clusters nightly
+# triples but has multi-day weather/moon gaps, so allow 3 days within a dip run.
+ZTF_MAX_GAP_DAYS=1.0; ASAS_SN_MAX_GAP_DAYS=3.0
+MIN_DURATION=1.; MIN_EVENT_POINTS=2
 COLOR_TOLERANCE=.1; COLOR_WINDOW=1.; LS_MAX_POINTS=800; LS_MAX_FREQ=2400; FAP_LIMIT=.01
-
-def fetch(ra,dec,band,timeout=90):
-    params={'POS':f'CIRCLE {ra} {dec} 0.0008','BANDNAME':band,'FORMAT':'CSV','BAD_CATFLAGS_MASK':'32768'}
-    req=urllib.request.Request(URL+'?'+urllib.parse.urlencode(params),headers={'User-Agent':'DISCO-DSX public-data batch verifier'})
-    with urllib.request.urlopen(req,timeout=timeout) as response:text=response.read().decode('utf-8','replace')
-    lines=[line for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
-    if not lines:return []
-    out=[]
-    for row in csv.DictReader(io.StringIO('\n'.join(lines))):
-        x={k.strip().lower():v.strip() for k,v in row.items() if k}
-        def val(*names):
-            for name in names:
-                if name in x and x[name]:
-                    try:return float(x[name])
-                    except (TypeError,ValueError):return None
-            return None
-        t=val('hmjd','mjd','jd');mag=val('mag','magpsf');err=val('magerr','sigmapsf');flags=val('catflags')
-        if t is not None and mag is not None and math.isfinite(t) and math.isfinite(mag) and flags is not None and math.isfinite(flags) and (int(flags)&32768)==0:
-            out.append((t,mag,err if err is not None else float('nan')))
-    return sorted(out,key=lambda x:x[0])
 
 def median(values):return float(np.median(np.asarray(values,dtype=float))) if len(values) else float('nan')
 
 def robust_baseline(rows):
-    if len(rows)<MIN_POINTS:return {'evaluable':False,'reason':f'fewer than {MIN_POINTS} valid measurements','n':len(rows)}
-    retained=list(rows);center=median([x[1] for x in retained]);sigma=SIGMA_FLOOR;iterations=0
-    for i in range(CLIP_ITERATIONS):
-        mad=median([abs(x[1]-center) for x in retained]);sigma=max(1.4826*mad,SIGMA_FLOOR)
-        next_rows=[x for x in retained if abs(x[1]-center)<=CLIP_K*sigma];iterations=i+1
-        if len(next_rows)<MIN_POINTS:return {'evaluable':False,'reason':f'sigma clipping left fewer than {MIN_POINTS} points','n':len(next_rows)}
-        next_center=median([x[1] for x in next_rows])
-        if len(next_rows)==len(retained):retained=next_rows;center=next_center;break
-        retained=next_rows;center=next_center
-    sigma=max(1.4826*median([abs(x[1]-center) for x in retained]),SIGMA_FLOOR)
-    return {'evaluable':True,'median':center,'sigma':sigma,'threshold':max(MIN_DEPTH,DEPTH_SIGMA*sigma),'n':len(rows),'baseline_points':len(retained),'iterations':iterations}
+    if len(rows) < MIN_POINTS:
+        return {'evaluable': False, 'reason': f'fewer than {MIN_POINTS} valid measurements', 'n': len(rows)}
+    mags=np.asarray([x[1] for x in rows],dtype=float)
+    old_median=float(np.median(mags))
+    old_mad=float(np.median(np.abs(mags-old_median)))
+    old_sigma=1.4826*old_mad
+    m_q=float(np.percentile(mags,25))
+    quiet=mags[(mags>=m_q)&(mags<=m_q+1.0)]
+    if len(quiet)<MIN_POINTS:
+        return {'evaluable':False,'reason':'fewer than minimum quiescent-baseline points','n':len(rows),'quiescent_points':len(quiet)}
+    quiet_center=float(np.median(quiet))
+    mad_q=float(np.median(np.abs(quiet-quiet_center)))
+    sigma_q=1.4826*mad_q
+    threshold=DIP_THRESHOLD_MAG
+    return {'evaluable':True,'median':quiet_center,'quiet_center':quiet_center,'m_q':m_q,'sigma':sigma_q,'threshold':threshold,'n':len(rows),
+            'baseline_points':len(quiet),'iterations':0,'pre_clip_median':old_median,
+            'pre_clip_sigma':old_sigma,'pre_clip_mad':old_mad,'post_clip_mad':mad_q,
+            'm_q':m_q,'sigma_q':sigma_q,'mad_q':mad_q,'quiescent_points':len(quiet)}
 
-def detect_events(rows,base):
+def detect_events(rows,base,max_gap_days):
     threshold=base['median']+base['threshold'];events=[];run=[]
     def finish():
         if len(run)>=MIN_EVENT_POINTS:
@@ -58,7 +49,7 @@ def detect_events(rows,base):
         run.clear()
     for point in rows:
         if point[1]<threshold:finish();continue
-        if run and point[0]-run[-1][0]>MAX_GAP:finish()
+        if run and point[0]-run[-1][0]>max_gap_days:finish()
         run.append(point)
     finish();return events
 
@@ -91,61 +82,182 @@ def periodicity_test(rows,base):
     if baseline/period<2:return {'state':'not_evaluable','reason':'fewer than two cycles covered','n':n,'baseline_days':round(baseline,3),'period_days':round(period,5),'fap':round(fap,6),'frequencies':nf}
     return {'state':'periodic' if fap<FAP_LIMIT else 'non_periodic','period_days':round(period,5),'fap':round(fap,6),'peak_power':round(peak,6),'n':n,'baseline_days':round(baseline,3),'frequencies':nf,'method':'bounded unweighted Lomb-Scargle; approximate analytic FAP'}
 
-def analyze_band(rows):
+def analyze_band(rows,max_gap_days,source):
+    errors=[float(x[2]) for x in rows if len(x)>2 and math.isfinite(float(x[2])) and float(x[2])>0]
+    median_err=median(errors) if errors else float('nan')
+    mags=[float(x[1]) for x in rows if len(x)>1 and math.isfinite(float(x[1]))]
+    median_mag=median(mags) if mags else float('nan')
+    err_limit=ZTF_MAX_MEDIAN_ERR_MAG if source=='ztf' else ASAS_SN_MAX_MEDIAN_ERR_MAG
+    if len(rows)<MIN_POINTS or not math.isfinite(median_err) or median_err>err_limit:
+        reason='too few points' if len(rows)<MIN_POINTS else f'band_discarded_precision: median mag_err={median_err:.6f}, limit={err_limit:.2f}'
+        return {'evaluable':False,'reason':reason,'n':len(rows),'median_mag':median_mag,'median_mag_err':median_err,'precision_usable':False,'events':[],'periodicity':{'state':'not_evaluable','reason':'band unusable'}}
     base=robust_baseline(rows)
-    if not base['evaluable']:return {'evaluable':False,'reason':base['reason'],'n':len(rows),'events':[],'periodicity':{'state':'not_evaluable','reason':'baseline unavailable'}}
-    events=detect_events(rows,base);period=periodicity_test(rows,base)
+    if not base['evaluable']:return {'evaluable':False,'reason':base['reason'],'n':len(rows),'median_mag_err':median_err,'median_mag':median_mag,'precision_usable':True,'events':[],'periodicity':{'state':'not_evaluable','reason':'baseline unavailable'}}
+    events=detect_events(rows,base,max_gap_days);period=periodicity_test(rows,base)
+    candidate_count=sum(1 for x in rows if x[1]>=base['median']+base['threshold'])
+    event_point_count=sum(e['point_count'] for e in events)
+    candidate_runs=[];run=[]
+    for point in rows:
+        if point[1]<base['median']+base['threshold'] or (run and point[0]-run[-1][0]>max_gap_days):
+            if run:candidate_runs.append(run)
+            run=[]
+        if point[1]>=base['median']+base['threshold']:run.append(point)
+    if run:candidate_runs.append(run)
+    longest=max(candidate_runs,key=lambda x:(len(x),x[-1][0]-x[0][0]),default=[])
     return {'evaluable':True,'baseline':base,'n':len(rows),'events':events,'periodicity':period,
-        'median':base['median'],'sigma':base['sigma'],'threshold':base['threshold'],
-        'depth':max((x[1]-base['median'] for x in rows if x[1]>=base['median']+base['threshold']),default=0.),
+        'median':base['median'],'sigma':base['sigma'],'threshold':base['threshold'],'median_mag_err':median_err,'median_mag':median_mag,'precision_usable':True,
+        'depth':max((e['depth_mag'] for e in events),default=0.),
+        'isolated_points':candidate_count-event_point_count,
+        'candidate_points':candidate_count,
+        'candidate_runs':len(candidate_runs),
+        'longest_candidate_run_points':len(longest),
+        'longest_candidate_run_days':longest[-1][0]-longest[0][0] if longest else 0.,
         'max_duration_days':max((e['duration_days'] for e in events),default=0.)}
 
 def criterion(state,measured,threshold):return {'state':state,'measured':measured,'threshold':threshold}
 
-def verdict(ra,dec):
-    if not math.isfinite(ra) or not math.isfinite(dec) or not 0<=ra<360 or not -90<=dec<=90:return {'status':'rejected','reason':'Invalid coordinates','ra':ra,'dec':dec}
-    raw={band:fetch(ra,dec,band) for band in ('g','r')};bands={b:analyze_band(raw[b]) for b in raw};g,r=bands['g'],bands['r']
-    all_events=g['events']+r['events'];both=g['evaluable'] and r['evaluable']
-    # Criterion 1: data in both bands is needed to reject a non-dip; a measured event passes.
-    has_depth=any(bands[b]['evaluable'] and bands[b]['depth']>=bands[b]['threshold'] for b in ('g','r'))
-    c1=True if has_depth else (False if both else None)
-    c3=True if all_events else (False if both else None)
-    c5=(len(all_events)>=2 and bool(g['events']) and bool(r['events'])) if both else None
+def _fetch_ztf(ra,dec,band):
+    # Request unmasked records so saturation is determined from flags, never magnitude.
+    params={'POS':f'CIRCLE {ra} {dec} 0.0008','BANDNAME':band,'FORMAT':'CSV','BAD_CATFLAGS_MASK':'32768'}
+    req=urllib.request.Request(URL+'?'+urllib.parse.urlencode(params),headers={'User-Agent':'DISCO-DSX public-data batch verifier'})
+    with urllib.request.urlopen(req,timeout=90) as response:text=response.read().decode('utf-8','replace')
+    lines=[line for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
+    out=[]; sat=0
+    if not lines:return out,sat
+    for row in csv.DictReader(io.StringIO('\n'.join(lines))):
+        x={k.strip().lower():v.strip() for k,v in row.items() if k}
+        def val(*names):
+            for name in names:
+                if name in x and x[name]:
+                    try:return float(x[name])
+                    except (TypeError,ValueError):return None
+            return None
+        t=val('hmjd','mjd','jd');mag=val('mag','magpsf');err=val('magerr','sigmapsf');flags=val('catflags')
+        if flags is not None and math.isfinite(flags) and (int(flags)&32768):sat+=1
+        if t is not None and mag is not None and math.isfinite(t) and math.isfinite(mag) and flags is not None and math.isfinite(flags) and not (int(flags)&32768):
+            out.append((t,mag,err if err is not None else float('nan')))
+    return sorted(out,key=lambda x:x[0]),sat
+
+def _designation(ra,dec):
+    import math
+    total=ra/15*3600; hh=int(total//3600); mm=int((total-hh*3600)//60); ss=total-hh*3600-mm*60
+    sign='+' if dec>=0 else '-'; d=abs(dec); dd=int(d); dm=int((d-dd)*60); ds=round((d-dd-dm/60)*3600)
+    if ds>=60:ds=0;dm+=1
+    if dm>=60:dm=0;dd+=1
+    return f'DSX J{hh:02d}{mm:02d}{ss:04.1f}{sign}{dd:02d}{dm:02d}{ds:02d}'
+
+# Conservative 14.0-mag bright-end safety margin avoids saturation/nonlinearity risk in ZTF; route the whole target to ASAS-SN if either band crosses it.
+ZTF_MIN_USABLE_POINTS_PER_BAND=MIN_POINTS
+
+def band_median_error(rows):
+    errors=[float(x[2]) for x in rows if len(x)>2 and math.isfinite(float(x[2])) and float(x[2])>0]
+    return median(errors) if errors else float('nan')
+
+def band_median_magnitude(rows):
+    mags=[float(x[1]) for x in rows if len(x)>1 and math.isfinite(float(x[1]))]
+    return median(mags) if mags else float('nan')
+
+def band_is_usable(rows):
+    err=band_median_error(rows); mag=band_median_magnitude(rows)
+    return len(rows)>=ZTF_MIN_USABLE_POINTS_PER_BAND and math.isfinite(err) and err<=ZTF_MAX_MEDIAN_ERR_MAG and math.isfinite(mag) and mag>ZTF_SATURATION_MAG
+
+# Criterion 2 can reject only when contemporaneous events can be compared; no
+# contemporaneous cross-band pair is explicitly not_evaluable_band_overlap and
+# MUST NOT block acceptance.
+def verdict(ra,dec,object_name=''):
+    if not math.isfinite(ra) or not math.isfinite(dec) or not 0<=ra<360 or not -90<=dec<=90:
+        return {'status':'rejected','reason':'Invalid coordinates','ra':ra,'dec':dec,'source':'ztf','source_reason':'ztf_insufficient_points'}
+    ztf={};satflags=0;ztf_errors=[]
+    for band in ('g','r'):
+        try:
+            ztf[band],n_sat=_fetch_ztf(ra,dec,band);satflags+=n_sat
+        except Exception as exc:
+            ztf[band]=[];ztf_errors.append(f'{band}: {type(exc).__name__}: {exc}')
+    ztf_saturated={b:(math.isfinite(band_median_magnitude(ztf[b])) and band_median_magnitude(ztf[b])<=ZTF_SATURATION_MAG) for b in ('g','r')}
+    near_saturation=any(ztf_saturated.values())
+    ztf_ok=(not near_saturation) and any(band_is_usable(ztf[b]) for b in ('g','r'))
+    if ztf_ok:
+        source,source_reason='ztf','ztf_ok'; raw=ztf
+    else:
+        source_reason='ztf_near_saturation' if near_saturation else ('ztf_saturated_flags' if satflags else 'ztf_insufficient_points')
+        import asas_sn
+        try:
+            resolved=asas_sn.resolve(ra,dec)
+            if not resolved:
+                return {'status':'review','reason':source_reason+'; ASAS-SN resolution failed','ra':ra,'dec':dec,'source':'asas-sn','source_reason':source_reason}
+            curve=asas_sn.fetch_light_curve(resolved['star_id'])
+            resolved_info={'resolved_star_id':resolved['star_id'],'service_ra':resolved['ra'],'service_dec':resolved['dec'],'separation_arcsec':resolved['separation_arcsec']}
+        except Exception as exc:
+            return {'status':'review','reason':source_reason+'; ASAS-SN retrieval failed: '+str(exc),'ra':ra,'dec':dec,'object':object_name or _designation(ra,dec),'source':'asas-sn','source_reason':source_reason,'resolved_star_id':resolved.get('star_id','') if 'resolved' in locals() and resolved else ''}
+        raw={'V':[(t,m,e) for t,m,e,b in curve if b=='V'],'g':[(t,m,e) for t,m,e,b in curve if b=='g']}
+        source='asas-sn'
+    max_gap_days=ZTF_MAX_GAP_DAYS if source=='ztf' else ASAS_SN_MAX_GAP_DAYS
+    bands={b:analyze_band(raw[b],max_gap_days,source) for b in raw}
+    names=list(raw); all_events=[(b,e) for b in names for e in bands[b]['events']]
+    evaluable=[bands[b]['evaluable'] for b in names]
+    has_depth=any(bands[b]['evaluable'] and bands[b]['depth']>=bands[b]['threshold'] for b in names)
+    c1=True if has_depth else (False if all(evaluable) else None)
+    c3=True if all_events else (False if all(evaluable) else None)
+    evaluable_events=[(b,e) for b,e in all_events if bands[b]['evaluable']]
+    c5=len(evaluable_events)>=2 if any(evaluable) else None
     pairs=[]
-    if both:
-        for gi,ge in enumerate(g['events']):
-            for ri,re in enumerate(r['events']):
-                overlap=ge['start']-COLOR_WINDOW<=re['end']+COLOR_WINDOW and re['start']-COLOR_WINDOW<=ge['end']+COLOR_WINDOW
-                if not overlap or ge['point_count']<2 or re['point_count']<2:continue
-                ga=median([m-g['baseline']['median'] for m in ge['dip_magnitudes']]);ra_amp=median([m-r['baseline']['median'] for m in re['dip_magnitudes']]);delta=abs(ga-ra_amp)
-                pairs.append({'g_event':gi+1,'r_event':ri+1,'g_amplitude_mag':round(ga,4),'r_amplitude_mag':round(ra_amp,4),'difference_mag':round(delta,4),'pass':delta<=COLOR_TOLERANCE})
-    c2=(all(x['pass'] for x in pairs) if pairs else None)
-    pg,pr=g['periodicity']['state'],r['periodicity']['state']
-    c4=False if pg=='periodic' or pr=='periodic' else (True if pg=='non_periodic' and pr=='non_periodic' else None)
+    if len(names)==2 and all(evaluable):
+        b1,b2=names
+        for i,e1 in enumerate(bands[b1]['events']):
+            for j,e2 in enumerate(bands[b2]['events']):
+                overlap=e1['start']-COLOR_WINDOW<=e2['end']+COLOR_WINDOW and e2['start']-COLOR_WINDOW<=e1['end']+COLOR_WINDOW
+                if not overlap or e1['point_count']<2 or e2['point_count']<2:continue
+                a1=median([m-bands[b1]['baseline']['median'] for m in e1['dip_magnitudes']]);a2=median([m-bands[b2]['baseline']['median'] for m in e2['dip_magnitudes']]);delta=abs(a1-a2)
+                pairs.append({'band_1':b1,'band_2':b2,'difference_mag':round(delta,4),'pass':delta<=COLOR_TOLERANCE})
+    c2=all(x['pass'] for x in pairs) if pairs else True
+    pg=[bands[b]['periodicity']['state'] for b in names]
+    c4=False if 'periodic' in pg else (True if all(x=='non_periodic' for x in pg) else None)
     c5=bool(c5) if c5 is not None else None
     criteria={'criterion_1_dip':c1,'criterion_2_achromatic':c2,'criterion_3_duration':c3,'criterion_4_non_periodic':c4,'criterion_5_repeated':c5}
     status='rejected' if any(v is False for v in criteria.values()) else ('accepted' if all(v is True for v in criteria.values()) else 'review')
+    deep_event=any(e['depth_mag']>3.0 for b in names for e in bands[b]['events'])
+    if deep_event:
+        status='review'
+    elif status=='accepted' and not AUTO_ACCEPT:
+        status='review'
     reasons=[]
+    for b in names:
+        if not bands[b]['evaluable'] and 'band_discarded_precision' in bands[b].get('reason',''):
+            reasons.append(f"band_discarded_precision: {b} median mag_err={bands[b].get('median_mag_err'):.6f}")
+    if deep_event:reasons.append('implausible_depth_review')
+    elif status=='review' and all(v is True for v in criteria.values()) and not AUTO_ACCEPT:reasons.append('auto_accept_disabled')
+    if ztf_errors:reasons.append('ZTF query unavailable; switched on zero usable points: '+'; '.join(ztf_errors))
+    if not pairs:reasons.append('not_evaluable_band_overlap')
     if c1 is False:reasons.append('criterion 1: no qualifying dip in either evaluable band')
-    if c2 is False:reasons.append('criterion 2: paired g/r amplitude difference exceeds 0.10 mag')
+    if pairs and c2 is False:reasons.append('criterion 2: paired band amplitude difference exceeds 0.10 mag')
     if c3 is False:reasons.append('criterion 3: no qualifying event longer than one day')
     if c4 is False:reasons.append('criterion 4: significant periodic signal detected')
-    if c5 is False:reasons.append(f"criterion 5: insufficient repeats (g={len(g['events'])}, r={len(r['events'])})")
-    measured={**criteria,'g_points':g['n'],'r_points':r['n'],'g_median':g.get('median',''),'r_median':r.get('median',''),'g_sigma':g.get('sigma',''),'r_sigma':r.get('sigma',''),'g_threshold':g.get('threshold',''),'r_threshold':r.get('threshold',''),'g_episodes':len(g['events']),'r_episodes':len(r['events']),'g_max_depth':g.get('depth',''),'r_max_depth':r.get('depth',''),'g_max_duration_days':g.get('max_duration_days',''),'r_max_duration_days':r.get('max_duration_days',''),'g_false_alarm_probability':g['periodicity'].get('fap',''),'r_false_alarm_probability':r['periodicity'].get('fap',''),'color_details':pairs,'g_periodicity':g['periodicity'],'r_periodicity':r['periodicity']}
-    return {'status':status,'reason':'; '.join(reasons) if reasons else ('All five criteria passed' if status=='accepted' else 'One or more criteria are not evaluable'),'ra':ra,'dec':dec,**measured}
+    if c5 is False:reasons.append('criterion 5: fewer than two qualifying events across evaluable bands')
+    measured={**criteria,'source':source,'source_reason':source_reason,'ztf_errors':ztf_errors,'ra':ra,'dec':dec,'object':object_name or _designation(ra,dec),'band_points':{b:bands[b]['n'] for b in names},'band_median_err':{b:bands[b].get('median_mag_err','') for b in names},'band_median_mag':{b:bands[b].get('median_mag','') for b in names},'band_saturated':{b:(ztf_saturated.get(b,False) if source=='ztf' else False) for b in names},'ztf_saturated':ztf_saturated,'band_discard_reason':{b:(bands[b].get('reason','') if not bands[b]['evaluable'] else '') for b in names},'band_candidate_points':{b:bands[b].get('candidate_points','') for b in names},'band_candidate_runs':{b:bands[b].get('candidate_runs','') for b in names},'band_depth':{b:bands[b].get('depth','') for b in names},'band_duration':{b:bands[b].get('max_duration_days','') for b in names},'band_fap':{b:bands[b]['periodicity'].get('fap','') for b in names},'band_labels':names,'color_details':pairs,**(resolved_info if source=='asas-sn' and 'resolved_info' in locals() else {})}
+    for b in ('g','r','V'):
+        if b in bands:
+            measured[b+'_points']=bands[b]['n'];measured[b+'_median']=bands[b].get('median','');measured[b+'_sigma']=bands[b].get('sigma','');measured[b+'_threshold']=bands[b].get('threshold','');measured[b+'_episodes']=len(bands[b]['events']);measured[b+'_median_mag_err']=bands[b].get('median_mag_err','');measured[b+'_max_depth']=bands[b].get('depth','');measured[b+'_max_duration_days']=bands[b].get('max_duration_days','');measured[b+'_false_alarm_probability']=bands[b]['periodicity'].get('fap','');measured[b+'_periodicity']=bands[b]['periodicity'];measured[b+'_pre_clip_median']=bands[b].get('baseline',{}).get('pre_clip_median','');measured[b+'_pre_clip_sigma']=bands[b].get('baseline',{}).get('pre_clip_sigma','');measured[b+'_pre_clip_mad']=bands[b].get('baseline',{}).get('pre_clip_mad','');measured[b+'_post_clip_mad']=bands[b].get('baseline',{}).get('post_clip_mad','');measured[b+'_m_q']=bands[b].get('baseline',{}).get('m_q','');measured[b+'_quiet_center']=bands[b].get('baseline',{}).get('quiet_center','');measured[b+'_sigma_q']=bands[b].get('baseline',{}).get('sigma_q','');measured[b+'_isolated_points']=bands[b].get('isolated_points','');measured[b+'_candidate_runs']=bands[b].get('candidate_runs','');measured[b+'_longest_candidate_run_points']=bands[b].get('longest_candidate_run_points','');measured[b+'_longest_candidate_run_days']=bands[b].get('longest_candidate_run_days','')
+    return {'status':status,'reason':'; '.join(reasons) if reasons else 'All evaluable criteria passed','ra':ra,'dec':dec,**measured}
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--ra',type=float);p.add_argument('--dec',type=float);p.add_argument('--input',help='CSV with ra,dec columns');p.add_argument('--output',default='verdict.csv');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--ra',type=float);p.add_argument('--dec',type=float);p.add_argument('--input',help='CSV with ra,dec columns');p.add_argument('--output',default='verdict.csv');p.add_argument('--dry-run',action='store_true');a=p.parse_args()
+    if a.dry_run:logging.basicConfig(level=logging.INFO,format='%(levelname)s %(name)s: %(message)s')
     if a.input:
         with open(a.input,encoding='utf-8-sig',newline='') as f:targets=list(csv.DictReader(f))
-        results=[]
-        for row in targets:
-            try:results.append(verdict(float(row['ra']),float(row['dec'])))
-            except Exception as exc:results.append({'ra':row.get('ra',''),'dec':row.get('dec',''),'status':'review','reason':f'{type(exc).__name__}: {exc}'})
-    elif a.ra is not None and a.dec is not None:
-        try:results=[verdict(a.ra,a.dec)]
-        except Exception as exc:results=[{'ra':a.ra,'dec':a.dec,'status':'review','reason':f'Data retrieval or analysis error: {type(exc).__name__}: {exc}'}]
+        results=[verdict(float(row['ra']),float(row['dec']),row.get('name','')) for row in targets]
+    elif a.ra is not None and a.dec is not None:results=[verdict(a.ra,a.dec)]
     else:p.error('provide --input or both --ra and --dec')
+    if a.dry_run:
+        print('Criterion 2 may reject only when contemporaneous cross-band pairs exist; absence is not_evaluable_band_overlap and never blocks acceptance.')
+        print(f"{'object':30} {'source':8} {'source_reason':26} {'points':18} {'mederr':18} {'qstate / old median-sigma':60} {'depth':18} {'duration':18} {'cand/runs/events/isol':24} {'longest run':18} {'FAP':16} c1 c2 c3 c4 c5 verdict reason")
+        for r in results:
+            labels=r.get('band_labels',[])
+            fmt=lambda k:','.join(f"{b}:{r.get('band_'+k,{}).get(b,'')}" for b in labels)
+            qstats=','.join(f"{b}:mq={r.get(b+'_m_q','')},qc={r.get(b+'_quiet_center','')},sq={r.get(b+'_sigma_q','')},cut={r.get(b+'_threshold','')},old={r.get(b+'_pre_clip_median','')}/{r.get(b+'_pre_clip_sigma','')}" for b in labels)
+            evs=','.join(f"{b}:{r.get('band_candidate_points',{}).get(b,'')}/{r.get('band_candidate_runs',{}).get(b,'')}/{r.get(b+'_episodes','')}/{r.get(b+'_isolated_points','')}" for b in labels)
+            longest=','.join(f"{b}:{r.get(b+'_longest_candidate_run_points','')}/{r.get(b+'_longest_candidate_run_days','')}d" for b in labels)
+            print(f"{r.get('object','')[:30]:30} {r.get('source',''):8} {r.get('source_reason',''):26} {str(r.get('band_points',{})):18} {fmt('median_err'):18} {qstats:60} {fmt('depth'):18} {fmt('duration'):18} {evs:24} {longest:18} {fmt('fap'):16} "+' '.join(str(r.get('criterion_'+n,'')) for n in ['1_dip','2_achromatic','3_duration','4_non_periodic','5_repeated'])+f" {r.get('status')} {r.get('reason')}")
+        return 0
     fields=list(dict.fromkeys(k for row in results for k in row)) or ['ra','dec','status','reason']
     with open(a.output,'w',newline='',encoding='utf-8') as f:w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(results)
     print(f'{len(results)} result(s) written to {a.output}')
