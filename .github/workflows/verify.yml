@@ -30,7 +30,7 @@ jobs:
           print('|---|---|---|---|')
           for name, kind, value in entries:
               status = 'present' if value.strip() else 'absent'
-              display = ('***' if kind == 'secret' else '<configured>') if status == 'present' else '—'
+              display = ('***' if kind == 'secret' else '<configured>') if status == 'present' else '-'
               print(f'| {name} | {kind} | {status} | {display} |')
           PY
       - name: Validate and check published QueuePublic CSV
@@ -88,7 +88,7 @@ jobs:
               rows = list(csv.reader(io.StringIO(text)))
               expected_header = ['seq','id','ra','dec','submitted_by','gaia_source_id','precheck_status','precheck_reason','attempt']
               if not rows or rows[0] != expected_header:
-                  print(f'{variable}: URL must return the published QueuePublic CSV with header: {\",\".join(expected_header)}')
+                  print(f'{variable}: URL must return the published QueuePublic CSV with header: ' + ','.join(expected_header))
                   print(notice)
                   sys.exit(0)
               if not any(any(cell.strip() for cell in row) for row in rows[1:]):
