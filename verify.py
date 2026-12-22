@@ -4,7 +4,7 @@ Criteria/thresholds: dip threshold max(0.50 mag, 4 * max(1.4826*MAD, 0.02 mag));
 >1 day; g/r dip-amplitude agreement <=0.10 mag; periodicity FAP <0.01; >=2 events
 overall and >=1 per band. Insufficient required data yields review, not rejection.
 """
-import argparse, csv, io, logging, math, urllib.parse, urllib.request
+import argparse, csv, io, logging, math, threading, urllib.error, urllib.parse, urllib.request
 import numpy as np
 
 URL='https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves'
@@ -12,7 +12,10 @@ MIN_POINTS=10
 DIP_THRESHOLD_MAG=0.50; ZTF_MAX_MEDIAN_ERR_MAG=0.10; ASAS_SN_MAX_MEDIAN_ERR_MAG=0.20; ZTF_SATURATION_MAG=14.0; AUTO_ACCEPT=False
 # ZTF's near-nightly cadence supports a 1-day gap; ASAS-SN often clusters nightly
 # triples but has multi-day weather/moon gaps, so allow 3 days within a dip run.
-ZTF_MAX_GAP_DAYS=1.0; ASAS_SN_MAX_GAP_DAYS=3.0
+# A 1.5-day gap keeps consecutive nightly ZTF detections in one candidate run despite cadence jitter.
+ZTF_MAX_GAP_DAYS=1.5; ASAS_SN_MAX_GAP_DAYS=3.0
+ZTF_MAX_CONCURRENT=6
+ZTF_REQUEST_SEMAPHORE=threading.BoundedSemaphore(ZTF_MAX_CONCURRENT)
 MIN_DURATION=1.; MIN_EVENT_POINTS=2
 COLOR_TOLERANCE=.1; COLOR_WINDOW=1.; LS_MAX_POINTS=800; LS_MAX_FREQ=2400; FAP_LIMIT=.01
 PERIOD_MIN_DAYS=0.05
@@ -123,10 +126,36 @@ def _fetch_ztf(ra,dec,band):
     # Request unmasked records so saturation is determined from flags, never magnitude.
     params={'POS':f'CIRCLE {ra} {dec} 0.0008','BANDNAME':band,'FORMAT':'CSV','BAD_CATFLAGS_MASK':'32768'}
     req=urllib.request.Request(URL+'?'+urllib.parse.urlencode(params),headers={'User-Agent':'DISCO-DSX public-data batch verifier'})
-    with urllib.request.urlopen(req,timeout=90) as response:text=response.read().decode('utf-8','replace')
-    lines=[line for line in text.splitlines() if line.strip() and not line.lstrip().startswith('#')]
+    text=None
+    for attempt in range(2):
+        try:
+            with ZTF_REQUEST_SEMAPHORE:
+                with urllib.request.urlopen(req,timeout=90) as response:
+                    text=response.read().decode('utf-8','replace')
+            break
+        except (TimeoutError,urllib.error.URLError):
+            if attempt==1:raise
+    raw_lines=text.splitlines() if text is not None else []
+    def has_hmjd_header(line,comment=False):
+        candidate=line.lstrip()
+        if comment:candidate=candidate[1:].strip()
+        try:columns=next(csv.reader([candidate]))
+        except (csv.Error,StopIteration):return False
+        return any(column.strip().lower()=='hmjd' for column in columns)
+    comment_header=next((i for i,line in enumerate(raw_lines) if line.lstrip().startswith('#') and has_hmjd_header(line,True)),None)
+    data_header=next((i for i,line in enumerate(raw_lines) if line.strip() and not line.lstrip().startswith('#')),None)
+    if comment_header is not None:
+        header=raw_lines[comment_header].lstrip()[1:].strip()
+        data_lines=[line for line in raw_lines[comment_header+1:] if line.strip() and not line.lstrip().startswith('#')]
+        csv_text='\n'.join([header]+data_lines)
+    elif data_header is not None and has_hmjd_header(raw_lines[data_header]):
+        csv_text='\n'.join(line for line in raw_lines[data_header:] if line.strip() and not line.lstrip().startswith('#'))
+    else:
+        excerpt=' | '.join(line.strip()[:120] for line in raw_lines[:3]) or '<empty body>'
+        raise RuntimeError('ztf_response_not_csv: '+excerpt)
+    lines=[line for line in csv_text.splitlines() if line.strip()]
     out=[]; sat=0
-    if not lines:return out,sat
+    if len(lines)<2:return out,sat
     for row in csv.DictReader(io.StringIO('\n'.join(lines))):
         x={k.strip().lower():v.strip() for k,v in row.items() if k}
         def val(*names):

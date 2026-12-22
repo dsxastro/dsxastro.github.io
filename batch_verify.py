@@ -2,7 +2,7 @@
 """Batch runner for DISCO queue claims. Never writes respondent emails.
 Input JSON: {"items":[{"seq","id","ra","dec","submitted_by","gaia_source_id", ...}]}
 Outputs decisions.csv (upsert by seq), accepted-only catalogue.csv, results.json.
-Limits: 50 objects per invocation, 4 concurrent objects/IRSA requests, one retry per
+Limits: 500 objects per invocation, 10 concurrent objects, one retry per
 object for HTTP 503/timeouts. The worker/lease owner is managed by Apps Script.
 """
 import argparse, concurrent.futures, csv, json, math, os, random, socket, sys, time
@@ -13,8 +13,8 @@ from verify import AUTO_ACCEPT, verdict
 
 CATALOGUE_HEADER=['seq','id','ra','dec','dip_depth','dip_duration','wise_excess','submitted_by','literature_discoverer','date','status']
 DECISION_HEADER=['seq','status','reason','measured_values']
-RUN_OBJECT_CAP=50
-MAX_WORKERS=3
+RUN_OBJECT_CAP=500
+MAX_WORKERS=10
 RETRY_DELAY_SECONDS=2
 
 def read_csv(path, expected=None):
@@ -130,19 +130,54 @@ def merge_outputs(results,catalogue_path,decisions_path):
     write_csv_atomic(catalogue_path,CATALOGUE_HEADER,catalogue)
     write_csv_atomic(decisions_path,DECISION_HEADER,list(decision_by_seq.values()))
 
+def write_decisions_only(results,decisions_path):
+    decisions=read_csv(decisions_path,DECISION_HEADER)
+    decision_by_seq={str(row['seq']):row for row in decisions}
+    for result in results:
+        decision_by_seq[str(result['seq'])]={'seq':str(result['seq']),'status':result['status'],
+            'reason':result['reason'],'measured_values':json.dumps(result['measured_values'],sort_keys=True,separators=(',',':'))}
+    write_csv_atomic(decisions_path,DECISION_HEADER,list(decision_by_seq.values()))
+
+def aborted_result(item):
+    return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+            'submitted_by':item.get('submitted_by',''),'status':'review','reason':'ztf_throttled_abort',
+            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort'},'catalogue_row':None}
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--batch',required=True);p.add_argument('--catalogue',default='catalogue.csv');p.add_argument('--decisions',default='decisions.csv');p.add_argument('--results',default='results.json');p.add_argument('--max-objects',type=int,default=RUN_OBJECT_CAP);p.add_argument('--workers',type=int,default=MAX_WORKERS);a=p.parse_args()
     if not 1<=a.workers<=MAX_WORKERS: p.error(f'--workers must be between 1 and {MAX_WORKERS}')
     with open(a.batch,encoding='utf-8') as f: payload=json.load(f)
     items=payload.get('items',[])
     if len(items)>min(a.max_objects,RUN_OBJECT_CAP): p.error(f'batch exceeds hard cap of {min(a.max_objects,RUN_OBJECT_CAP)} objects')
-    results=[]
+    results=[];abort_guard=False;guard_checked=False
     with concurrent.futures.ThreadPoolExecutor(max_workers=a.workers) as pool:
-        futures={pool.submit(verify_item,item):item for item in items}
-        for future in concurrent.futures.as_completed(futures):
-            results.append(future.result())
+        for offset in range(0,len(items),50):
+            chunk=items[offset:offset+50]
+            futures={pool.submit(verify_item,item):item for item in chunk}
+            completed_chunk=[]
+            for future in concurrent.futures.as_completed(futures):
+                try:
+                    completed_chunk.append(future.result())
+                except Exception as exc:
+                    item=futures[future]
+                    completed_chunk.append({'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+                        'submitted_by':item.get('submitted_by',''),'status':'review','reason':f'worker_exception: {type(exc).__name__}: {exc}',
+                        'measured_values':{'error_type':type(exc).__name__,'error':str(exc)},'catalogue_row':None})
+            results.extend(completed_chunk)
+            if not guard_checked and len(results)>=50:
+                guard_checked=True
+                first_fifty=results[:50]
+                throttled=sum(bool((result.get('measured_values') or {}).get('ztf_errors')) for result in first_fifty)
+                if throttled/50>0.20:
+                    abort_guard=True
+                    print(f'ABORT_GUARD triggered={throttled} reason=ztf_errors>{20}% after 50 completed objects')
+                    results.extend(aborted_result(item) for item in items[50:])
+                    break
     results.sort(key=lambda x:x['seq'])
-    merge_outputs(results,a.catalogue,a.decisions)
+    if abort_guard:
+        write_decisions_only(results,a.decisions)
+    else:
+        merge_outputs(results,a.catalogue,a.decisions)
     # Respondent email is intentionally excluded from all result files and the API callback.
     with open(a.results,'w',encoding='utf-8') as f: json.dump({'results':[{k:r[k] for k in ('seq','status','reason','measured_values')} for r in results]},f,ensure_ascii=False,indent=2)
     print(json.dumps({'processed':len(results),'accepted':sum(r['status']=='accepted' for r in results),'review':sum(r['status']=='review' for r in results),'rejected':sum(r['status']=='rejected' for r in results)}))
