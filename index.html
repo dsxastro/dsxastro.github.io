@@ -1,3 +1,64 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DISCO — Dipping Stars Catalogue</title><style>
-:root{--ink:#172039;--muted:#53617b;--blue:#435be8;--bg:#f5f7fc;--line:#dfe5f1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1020px;margin:auto;padding:28px 22px}header{padding:54px 0 40px;background:#111a36;color:white}header .wrap{padding-top:0;padding-bottom:0}.tag{color:#b8c6ff;text-transform:uppercase;letter-spacing:.15em;font-size:.8rem;font-weight:700}h1{font-size:clamp(2.4rem,7vw,4.6rem);line-height:1;margin:14px 0}header p{max-width:680px;color:#e0e6ff;font-size:1.1rem}.badge{display:inline-block;border:1px solid #6373bb;border-radius:999px;padding:5px 12px;color:#dce3ff;font-size:.84rem}main{padding:28px 0}.card{background:white;border:1px solid var(--line);border-radius:16px;padding:24px;margin:18px 0;box-shadow:0 5px 22px #1b2b5010}h2{margin:0 0 12px;font-size:1.4rem}ol{padding-left:24px}li{padding:5px 0}.criteria{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.criterion{border:1px solid var(--line);padding:14px;border-radius:12px}.criterion b{color:var(--blue)}a{color:var(--blue)}.callout{background:#f1f4ff;border-left:4px solid var(--blue);padding:14px 16px;border-radius:5px}.small{font-size:.9rem;color:var(--muted)}footer{color:var(--muted);font-size:.9rem;padding:20px 0 40px}
-</style></head><body><header><div class="wrap"><div class="tag">Community science catalogue · public data</div><h1>DISCO</h1><p><strong>Dipping Stars Catalogue</strong> documents candidate stars whose light fades when circumstellar dust passes in front of them.</p><span class="badge">DSX · candidates, not confirmed discoveries</span></div></header><main class="wrap"><section class="card"><h2>About</h2><p>DISCO is an independent project based on public astronomical data. An entry remains a <em>candidate</em> until independently verified. Measurements and their limitations should accompany every submission.</p><p class="callout"><strong>Important:</strong> an automated verdict is not scientific confirmation. ZTF light curves may be affected by sampling, saturation, photometric errors, and artifacts.</p></section><section class="card"><h2>Review criteria</h2><div class="criteria"><div class="criterion"><b>1 · Dip</b><br>At least max(0.5 mag, 4σ) below the median in flux, i.e. a greater magnitude.</div><div class="criterion"><b>2 · Achromaticity</b><br>g and r amplitudes agree within 0.1 mag; at least two points per band in the event window.</div><div class="criterion"><b>3 · Duration</b><br>An event lasts longer than one day.</div><div class="criterion"><b>4 · Non-periodic</b><br>Lomb–Scargle search by band; sampling limitations are documented.</div><div class="criterion"><b>5 · Repeated</b><br>At least two events overall, including at least one in each band.</div><div class="criterion"><b>Bonus · WISE</b><br>Infrared excess is reported as an indicator, not an admission criterion.</div></div><p class="small">σ = 1.4826 × MAD, with a 0.02 mag floor. Apps Script results are provisional; the complete check is performed by verify.py.</p></section><section class="card"><h2>Submit a candidate</h2><p>Submissions are made through the project's Google Form (Google sign-in required). No password is requested. Submissions are published only after automated checks and appropriate review.</p><p>Identifiers: permanent position designation <code>DSX JHHMMSS.s±DDMMSS</code> and sequential record number <code>DSX-YYYY-NNNN</code>.</p><p><a href="mailto:dsx.catalogue@gmail.com">Contact the project: dsx.catalogue@gmail.com</a></p></section><section class="card"><h2>Catalogue</h2><p>The public catalogue will be published here as candidates are reviewed. This initial version contains no astronomical entries.</p><p>Bibliographic sources, submitters, and the results for each criterion must be kept distinct.</p></section></main><footer class="wrap">DISCO · Independent project · Public data · Entries are candidates, not confirmed discoveries.</footer></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DISCO — Dipping Stars Catalogue</title>
+<style>
+:root{--ink:#172039;--muted:#53617b;--blue:#435be8;--bg:#f5f7fc;--line:#dfe5f1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:1020px;margin:auto;padding:28px 22px}header{padding:54px 0 40px;background:#111a36;color:#fff}header .wrap{padding-top:0;padding-bottom:0}
+.tag{color:#b8c6ff;text-transform:uppercase;letter-spacing:.15em;font-size:.8rem;font-weight:700}h1{font-size:clamp(2.4rem,7vw,4.6rem);line-height:1;margin:14px 0}header p{max-width:680px;color:#e0e6ff;font-size:1.1rem}
+.badge{display:inline-block;border:1px solid #6373bb;border-radius:999px;padding:5px 12px;color:#dce3ff;font-size:.84rem}main{padding:28px 0}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin:18px 0;box-shadow:0 5px 22px #1b2b5010}
+h2{margin:0 0 12px;font-size:1.4rem}.criteria{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}.criterion{border:1px solid var(--line);padding:14px;border-radius:12px}.criterion b{color:var(--blue)}a{color:var(--blue)}.callout{background:#f1f4ff;border-left:4px solid var(--blue);padding:14px 16px;border-radius:5px}.small{font-size:.9rem;color:var(--muted)}footer{color:var(--muted);font-size:.9rem;padding:20px 0 40px}.object{border-top:1px solid var(--line);padding:16px 0;scroll-margin-top:20px}.object h3{margin:0}.empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="tag">Community science catalogue · public data</div><h1>DISCO</h1><p><strong>Dipping Stars Catalogue</strong> documents candidate stars whose light fades when circumstellar dust passes in front of them.</p><span class="badge">DSX · candidates, not confirmed discoveries</span></div></header>
+<main class="wrap">
+<section class="card"><h2>About</h2><p>DISCO is an independent project based on public astronomical data. Entries are human-reviewed candidates, not confirmed discoveries.</p><p class="callout"><strong>Important:</strong> automated scores are screening aids. ZTF light curves may be affected by sampling, saturation, photometric errors, and artifacts.</p></section>
+<section class="card"><h2>Stage 1 review criteria</h2><div class="criteria">
+<div class="criterion"><b>1 · Dip depth — veto</b><br>Maximum dip depth ≥ 0.50 mag.</div>
+<div class="criterion"><b>2 · Duration — veto</b><br>Maximum event duration &gt; 1.00 day.</div>
+<div class="criterion"><b>3 · Non-periodic — veto</b><br>Both band false-alarm probabilities ≥ 0.01.</div>
+<div class="criterion"><b>4 · Repeated events</b><br>At least two total, with at least one per band.</div>
+<div class="criterion"><b>5 · Usable cadence</b><br>At least 10 valid points in both g and r.</div>
+<div class="criterion"><b>6 · Achromatic pair</b><br>At least one contemporaneous pair within 0.10 mag.</div>
+<div class="criterion"><b>7 · Photometric precision</b><br>Median magnitude error ≤ 0.10 mag in both bands.</div>
+<div class="criterion"><b>8 · Unsaturated</b><br>Neither band is flagged saturated.</div>
+<div class="criterion"><b>9 · Complete retrieval</b><br>No ZTF band retrieval errors.</div>
+<div class="criterion"><b>10 · Period-search coverage</b><br>At least 20 valid points in both bands.</div>
+</div><p class="small">The three vetoes must pass. Of the ten binary criteria, a score of 8/10 or better is sent for human review. A score never publishes an object automatically.</p></section>
+<section class="card"><h2>Submit a candidate</h2><p>Submissions are made through the project's Google Form. Candidate publication requires a separate human decision.</p><p>Identifiers include a permanent position designation and a sequential catalogue number.</p><p><a href="mailto:dsx.catalogue@gmail.com">Contact the project: dsx.catalogue@gmail.com</a></p></section>
+<section class="card" id="catalogue"><h2>Catalogue</h2><p id="catalogue-status" class="small">Loading catalogue.csv…</p><div id="catalogue-rows"></div></section>
+</main><footer class="wrap">DISCO · Independent project · Public data · Entries are candidates, not confirmed discoveries.</footer>
+<script>
+(function(){
+  function parseCSV(text){
+    const out=[];let row=[],field='',quoted=false;
+    for(let i=0;i<text.length;i++){const c=text[i];if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"'){quoted=false;}else{field+=c;}}else if(c==='"'){quoted=true;}else if(c===','){row.push(field);field='';}else if(c==='\n'){row.push(field);out.push(row);row=[];field='';}else if(c!=='\r'){field+=c;}}
+    if(field.length||row.length){row.push(field);out.push(row);}return out;
+  }
+  function render(){
+    const status=document.getElementById('catalogue-status'),target=document.getElementById('catalogue-rows');
+    fetch('./catalogue.csv',{cache:'no-store'}).then(function(response){if(!response.ok)throw new Error('HTTP '+response.status);return response.text();}).then(function(text){
+      const rows=parseCSV(text);if(!rows.length)throw new Error('CSV is empty');
+      const header=rows[0],col={};header.forEach(function(name,index){col[name]=index;});
+      if(col.seq===undefined||col.id===undefined||col.ra===undefined||col.dec===undefined)throw new Error('Unexpected catalogue.csv header');
+      const accepted=rows.slice(1).filter(function(r){return String(r[col.status]||'accepted').toLowerCase()==='accepted'&&String(r[col.seq]||'').trim();});
+      target.textContent='';
+      accepted.forEach(function(r){
+        const seq=String(r[col.seq]).trim(),article=document.createElement('article');
+        article.className='object';article.id='object-'+seq;
+        const title=document.createElement('h3');title.textContent=seq+' — '+String(r[col.id]||'');
+        const details=document.createElement('p');details.textContent='RA '+String(r[col.ra]||'')+', Dec '+String(r[col.dec]||'')+' · '+String(r[col.submitted_by]||'');
+        article.appendChild(title);article.appendChild(details);target.appendChild(article);
+      });
+      status.textContent=accepted.length+' catalogue record(s).';
+      if(location.hash){const el=document.getElementById(decodeURIComponent(location.hash.slice(1)));if(el)el.scrollIntoView();}
+    }).catch(function(error){status.textContent='Catalogue unavailable: '+error.message;});
+  }
+  render();
+})();
+</script>
+</body>
+</html>

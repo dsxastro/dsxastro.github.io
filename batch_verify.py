@@ -50,34 +50,70 @@ def reason_from_result(r):
     if not failures and r.get('reason'): failures.append(str(r['reason']))
     return '; '.join(failures) if failures else ('All five criteria passed' if r.get('status')=='accepted' else 'One or more criteria could not be evaluated')
 
+STAGE1_CRITERIA = [
+    {'id':1,'name':'Dip depth (VETO)','threshold':'maximum dip depth >= 0.50 mag'},
+    {'id':2,'name':'Event duration (VETO)','threshold':'maximum event duration > 1.00 day'},
+    {'id':3,'name':'Non-periodic (VETO)','threshold':'both band FAP values >= 0.01'},
+    {'id':4,'name':'Repeated events','threshold':'at least 2 events total and at least 1 in each band'},
+    {'id':5,'name':'Usable cadence','threshold':'at least 10 valid points in both g and r'},
+    {'id':6,'name':'Achromatic paired event','threshold':'at least one contemporaneous pair; amplitude difference <= 0.10 mag'},
+    {'id':7,'name':'Photometric precision','threshold':'median magnitude error <= 0.10 mag in both g and r'},
+    {'id':8,'name':'Unsaturated measurements','threshold':'neither g nor r band flagged saturated'},
+    {'id':9,'name':'Complete ZTF retrieval','threshold':'no ZTF band retrieval errors'},
+    {'id':10,'name':'Period-search coverage','threshold':'at least 20 valid points in both g and r'},
+]
+
+def stage1_score(analysis):
+    m={k:v for k,v in analysis.items() if k not in ('status','reason','ra','dec')}
+    depths=m.get('band_depth') or {}; durations=m.get('band_duration') or {}; faps=m.get('band_fap') or {}
+    points=m.get('band_points') or {}; errors=m.get('band_median_err') or {}; saturated=m.get('band_saturated') or {}
+    def num(v):
+        try:
+            x=float(v);return x if math.isfinite(x) else None
+        except (TypeError,ValueError):return None
+    max_depth=max([x for x in (num(v) for v in depths.values()) if x is not None],default=None)
+    max_duration=max([x for x in (num(v) for v in durations.values()) if x is not None],default=None)
+    d1=max_depth is not None and max_depth>=0.50
+    d2=max_duration is not None and max_duration>1.0
+    fap_values=[num(faps.get(b)) for b in ('g','r')]
+    d3=all(x is not None and x>=0.01 for x in fap_values)
+    episodes={b:num(m.get(b+'_episodes')) or 0 for b in ('g','r')}
+    pcounts={b:num(points.get(b)) or 0 for b in ('g','r')}
+    d4=sum(episodes.values())>=2 and all(episodes[b]>=1 for b in ('g','r'))
+    d5=all(pcounts[b]>=10 for b in ('g','r'))
+    color_pairs=m.get('color_details') or []
+    d6=any(bool(pair.get('pass')) and num(pair.get('difference_mag')) is not None and num(pair.get('difference_mag'))<=0.10 for pair in color_pairs)
+    err_values=[num(errors.get(b)) for b in ('g','r')]
+    d7=all(x is not None and x<=0.10 for x in err_values)
+    d8=all(not bool(saturated.get(b,False)) for b in ('g','r'))
+    d9=m.get('source')=='ztf' and not bool(m.get('ztf_errors'))
+    d10=all(pcounts[b]>=20 for b in ('g','r'))
+    passed=[d1,d2,d3,d4,d5,d6,d7,d8,d9,d10]
+    entries=[]
+    values=[max_depth,max_duration,{'g':faps.get('g'),'r':faps.get('r')},episodes,points,color_pairs,errors,saturated,m.get('ztf_errors'),points]
+    for spec,ok,value in zip(STAGE1_CRITERIA,passed,values):
+        entries.append({'id':spec['id'],'name':spec['name'],'pass':bool(ok),'measured':value,'threshold':spec['threshold']})
+    veto_pass=all(passed[i] for i in (0,1,2))
+    score=sum(passed)
+    m.update({'stage1_criteria':entries,'stage1_score':score,'stage1_max_score':10,'stage1_veto_pass':veto_pass,'stage1_candidate':bool(veto_pass and score>=8)})
+    return m,score,veto_pass
+
 def verify_item(item):
     seq=str(item['seq'])
-    if item.get('precheck_status') in ('rejected','review'):
-        state=item['precheck_status']
-        measured={'gaia_matches':0 if state=='rejected' else None,'gaia_source_id':'','gaia_check':'failed' if state=='review' else 'no_source'}
-        return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-                'submitted_by':item.get('submitted_by',''),'status':state,
-                'reason':item.get('precheck_reason') or ('No Gaia DR3 source within 3 arcseconds' if state=='rejected' else 'Gaia DR3 lookup unavailable'),
-                'measured_values':measured,'catalogue_row':None}
     last_error=None
     for attempt in range(2):
         try:
             analysis=verdict(float(item['ra']),float(item['dec']))
-            measured={k:v for k,v in analysis.items() if k not in ('status','reason','ra','dec')}
-            measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id','')})
-            status=analysis['status']
-            if status=='accepted' and not AUTO_ACCEPT:
-                status='review';analysis['status']='review';analysis['reason']='auto_accept_disabled'
-            row=None
-            if status=='accepted':
-                row={'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
-                     'dip_depth':max_numeric(analysis.get('g_max_depth'),analysis.get('r_max_depth')),
-                     'dip_duration':max_numeric(analysis.get('g_max_duration_days'),analysis.get('r_max_duration_days')),
-                     'wise_excess':'','submitted_by':item.get('submitted_by',''),
-                     'literature_discoverer':'','date':datetime.now(timezone.utc).date().isoformat(),'status':'accepted'}
+            measured,score,veto_pass=stage1_score(analysis)
+            measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id',''),'submitted_by':item.get('submitted_by',''),'ra':float(item['ra']),'dec':float(item['dec'])})
+            status='review' if measured['stage1_candidate'] else 'rejected'
+            failed_veto=[x['name'] for x in measured['stage1_criteria'][:3] if not x['pass']]
+            reason=('Stage 1 review candidate: score '+str(score)+'/10; human decision required.' if status=='review' else
+                    ('Veto failed: '+', '.join(failed_veto) if not veto_pass else 'Stage 1 score below 8/10.'))
+            measured['stage1_reason']=reason
             return {'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
                     'submitted_by':item.get('submitted_by',''),'status':status,
-                    'reason':reason_from_result(analysis),'measured_values':measured,'catalogue_row':row}
+                    'reason':reason,'measured_values':measured,'catalogue_row':None}
         except Exception as exc:
             last_error=exc
             if attempt==0 and is_transient(exc):
@@ -140,11 +176,6 @@ def write_decisions_only(results,decisions_path):
         decision_by_seq[str(result['seq'])]={'seq':str(result['seq']),'status':result['status'],
             'reason':result['reason'],'measured_values':json.dumps(result['measured_values'],sort_keys=True,separators=(',',':'))}
     write_csv_atomic(decisions_path,DECISION_HEADER,list(decision_by_seq.values()))
-
-def aborted_result(item):
-    return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-            'submitted_by':item.get('submitted_by',''),'status':'review','reason':'ztf_throttled_abort',
-            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort'},'catalogue_row':None}
 
 def gateway_post(url,body,timeout=30):
     data=json.dumps(body).encode('utf-8')
