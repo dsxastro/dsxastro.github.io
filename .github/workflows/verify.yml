@@ -1,13 +1,35 @@
+# REAL-RUN REVERT AFTER TEST: set max_objects=150000, claim_page=100, workers=10.
 name: DISCO batch verification
 on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      max_objects:
+        description: 'Maximum candidates for this run'
+        required: true
+        default: '2'
+        type: string
+      claim_page:
+        description: 'Candidates requested per authenticated claim page'
+        required: true
+        default: '2'
+        type: string
+      workers:
+        description: 'Concurrent candidate workers'
+        required: true
+        default: '10'
+        type: string
 permissions:
   contents: write
 concurrency:
   group: disco-queue
   cancel-in-progress: false
+# Fallbacks for scheduled runs or callers without workflow_dispatch inputs.
+env:
+  MAX_OBJECTS: '2'
+  CLAIM_PAGE: '2'
+  WORKERS: '10'
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -118,7 +140,10 @@ jobs:
         env:
           GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 0 --workers 10 --claim-page 100 --budget-minutes 270
+          RUN_MAX_OBJECTS: ${{ github.event.inputs.max_objects || env.MAX_OBJECTS }}
+          RUN_CLAIM_PAGE: ${{ github.event.inputs.claim_page || env.CLAIM_PAGE }}
+          RUN_WORKERS: ${{ github.event.inputs.workers || env.WORKERS }}
+        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects "$RUN_MAX_OBJECTS" --workers "$RUN_WORKERS" --claim-page "$RUN_CLAIM_PAGE" --budget-minutes 270
       - name: Commit catalogue and decisions atomically
         if: steps.queue_preflight.outputs.configured == 'true'
         run: |
