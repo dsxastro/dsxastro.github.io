@@ -77,7 +77,7 @@ jobs:
           try:
               parsed_gateway = urlparse(gateway)
               if parsed_gateway.scheme != 'https' or not parsed_gateway.netloc or not parsed_gateway.hostname:
-                  raise ValueError('must be a valid HTTPS URL to the deployed Apps Script web app ending in /exec')
+                  raise ValueError('must be a valid https:// URL to the deployed Apps Script web app ending in /exec')
           except Exception as exc:
               finish(False, gateway_name+': '+str(exc)+'; expected a valid https:// Apps Script web-app /exec URL')
 
@@ -118,7 +118,7 @@ jobs:
         env:
           GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 0 --workers 10 --claim-page 100 --budget-minutes 270
+        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 150000 --workers 10 --claim-page 100 --budget-minutes 270
       - name: Commit catalogue and decisions atomically
         if: steps.queue_preflight.outputs.configured == 'true'
         run: |
