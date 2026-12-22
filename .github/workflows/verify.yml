@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: disco-verification
+  group: disco-queue
   cancel-in-progress: false
 jobs:
   verify:
@@ -113,28 +113,12 @@ jobs:
       - name: Install verifier dependencies
         if: steps.queue_preflight.outputs.configured == 'true'
         run: python -m pip install numpy astropy
-      - name: Heartbeat and claim up to 150 leased objects
+      - name: Drain queue in authenticated pages
         if: steps.queue_preflight.outputs.configured == 'true'
         env:
           GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: |
-          python - <<'PY'
-          import json, os, urllib.request
-          url=os.environ['GATEWAY_URL']; secret=os.environ['WORKER_SECRET']
-          def post(body):
-              req=urllib.request.Request(url,data=json.dumps(body).encode(),headers={'Content-Type':'application/json'},method='POST')
-              with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
-          post({'action':'heartbeat','secret':secret})
-          claim=post({'action':'claim','owner':'github-actions','limit':150,'secret':secret})
-          if not claim.get('ok'): raise SystemExit('Queue claim failed: '+str(claim))
-          items=claim.get('items',[])
-          with open('claim.json','w') as f: json.dump({'items':items},f)
-          print('Claimed items:',len(items))
-          PY
-      - name: Run up to 150 objects with ten workers
-        if: steps.queue_preflight.outputs.configured == 'true'
-        run: python batch_verify.py --batch claim.json --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 150 --workers 10
+        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 0 --workers 10 --claim-page 100 --budget-minutes 270
       - name: Commit catalogue and decisions atomically
         if: steps.queue_preflight.outputs.configured == 'true'
         run: |
@@ -150,42 +134,3 @@ jobs:
               git rebase origin/main
             done
           fi
-      - name: Mark queue rows done after the public commit
-        if: steps.queue_preflight.outputs.configured == 'true'
-        env:
-          GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: |
-          python - <<'PY'
-          import json, os, urllib.error, urllib.request
-          url=os.environ.get('GATEWAY_URL','').strip()
-          secret=os.environ.get('WORKER_SECRET','').strip()
-          if not url or not secret:
-              print('::warning::Queue completion skipped: GATEWAY_URL or WORKER_SECRET is unset.')
-              raise SystemExit(0)
-          with open('results.json') as f: results=json.load(f)['results']
-          if not results:
-              print('Queue completion skipped: no results to report.')
-              raise SystemExit(0)
-          body=json.dumps({'action':'complete','owner':'github-actions','results':results,'secret':secret}).encode()
-          req=urllib.request.Request(url,data=body,headers={'Content-Type':'application/json'},method='POST')
-          try:
-              with urllib.request.urlopen(req,timeout=30) as response:
-                  status=response.status
-                  response_body=response.read().decode('utf-8','replace')
-          except urllib.error.HTTPError as exc:
-              status=exc.code
-              response_body=exc.read().decode('utf-8','replace')
-          except Exception as exc:
-              print(f'Queue completion transport failure: {type(exc).__name__}: {exc}')
-              raise SystemExit(1)
-          print(f'Queue completion HTTP status: {status}')
-          print(f'Queue completion response body (first 300 chars): {response_body[:300]}')
-          try:
-              out=json.loads(response_body)
-          except Exception:
-              out={}
-          if status < 200 or status >= 300 or not out.get('ok'):
-              raise SystemExit(1)
-          print('Completed:',out.get('completed',[]))
-          PY
