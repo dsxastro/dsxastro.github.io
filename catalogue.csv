@@ -1,4 +1,1 @@
 seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status
-DSX-2026-0361,DSX J030000.0+890000,45,89,0.72,2.4,,WIRING TEST — DELETE ME,,2026-12-22,accepted
-DSX-2026-0363,DSX J202314.4+404612,305.81,40.77,0,0,,"re euyiu""'",,2026-12-22,accepted
-DSX-2026-0364,DSX J063945.2+094643,99.93839811590752,9.77850076364839,0,0,,anonymous,,2026-12-22,accepted
