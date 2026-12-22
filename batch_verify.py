@@ -4,24 +4,8 @@ Input JSON: {"items":[{"seq","id","ra","dec","submitted_by","gaia_source_id", ..
 Outputs decisions.csv (upsert by seq), accepted-only catalogue.csv, results.json.
 Limits: 500 objects per invocation, 10 concurrent objects, one retry per
 object for HTTP 503/timeouts. The worker/lease owner is managed by Apps Script.
-
-Defect log, all evidenced by committed runs:
-  B0 a claim larger than --max-objects called p.error() and exited with code 2
-     before any work started. A 156-item claim with --max-objects 150 would abort
-     the job in two seconds. The batch is now truncated to the cap and the number
-     left leased is printed.                                      [fixed]
-  B1 the abort guard counted a failure whenever ztf_errors was non-empty, so the
-     12 objects that had g-band data and only a slow r band (run bdbea4c) scored as
-     failures and the guard killed 106 untouched objects. A failure is now an object
-     that produced no usable measurement at all: both ZTF bands empty AND varchive
-     returned nothing.                                            [fixed]
-  B2 aborted stubs were written into results.json and therefore sent to the queue
-     completion endpoint, marking never-processed rows as done. Stubs are now held
-     back from results.json and stay leased for the next run.      [fixed]
-  B3 decisions.csv was sorted as text, so seq 100 preceded seq 50. Numeric sort. [fixed]
-  B4 the log was silent for 13 minutes. One progress line per 50-object chunk.  [added]
 """
-import argparse, concurrent.futures, csv, json, math, os, socket, time
+import argparse, concurrent.futures, csv, json, math, os, random, socket, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -32,10 +16,9 @@ DECISION_HEADER=['seq','status','reason','measured_values']
 RUN_OBJECT_CAP=500
 MAX_WORKERS=10
 RETRY_DELAY_SECONDS=2
-GUARD_WINDOW=50
-GUARD_THRESHOLD=0.20
-# source_reason values that mean the object was measured by nothing at all.
-NO_MEASUREMENT_REASONS=('varchive_no_match','varchive_unreachable','ztf_insufficient_points')
+PAGE_RESERVE_S=600
+PROCESS_CHUNK_MAX=6
+GUARD_FAILURE_RATE=0.20
 
 def read_csv(path, expected=None):
     p=Path(path)
@@ -66,19 +49,6 @@ def reason_from_result(r):
     if r.get('criterion_5_repeated') is False: failures.append(f"criterion 5: insufficient repeats (g={r.get('g_episodes')}, r={r.get('r_episodes')})")
     if not failures and r.get('reason'): failures.append(str(r['reason']))
     return '; '.join(failures) if failures else ('All five criteria passed' if r.get('status')=='accepted' else 'One or more criteria could not be evaluated')
-
-def max_numeric(a,b):
-    vals=[]
-    for x in (a,b):
-        try:
-            if x not in (None,'') and math.isfinite(float(x)): vals.append(float(x))
-        except (ValueError,TypeError): pass
-    return max(vals) if vals else ''
-
-def angular_sep_arcsec(ra1,dec1,ra2,dec2):
-    rad=math.pi/180; d1,d2=dec1*rad,dec2*rad; dra=(ra1-ra2)*rad
-    h=math.sin((d2-d1)/2)**2+math.cos(d1)*math.cos(d2)*math.sin(dra/2)**2
-    return 2*math.asin(math.sqrt(min(1,max(0,h))))*206264.806247
 
 def verify_item(item):
     seq=str(item['seq'])
@@ -117,16 +87,28 @@ def verify_item(item):
     return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
             'submitted_by':item.get('submitted_by',''),'status':'review',
             'reason':f'IRSA/data retrieval error after one retry where applicable: {type(last_error).__name__}: {last_error}',
-            'measured_values':{'error_type':type(last_error).__name__,'error':str(last_error),
-                               'ztf_points':{'g':0,'r':0},'ztf_errors':[f'{type(last_error).__name__}: {last_error}'],
-                               'source':'ztf','source_reason':'ztf_insufficient_points'},'catalogue_row':None}
+            'measured_values':{'error_type':type(last_error).__name__,'error':str(last_error)},'catalogue_row':None}
+
+def max_numeric(a,b):
+    vals=[]
+    for x in (a,b):
+        try:
+            if x not in (None,'') and math.isfinite(float(x)): vals.append(float(x))
+        except (ValueError,TypeError): pass
+    return max(vals) if vals else ''
+
+def angular_sep_arcsec(ra1,dec1,ra2,dec2):
+    rad=math.pi/180; d1,d2=dec1*rad,dec2*rad; dra=(ra1-ra2)*rad
+    h=math.sin((d2-d1)/2)**2+math.cos(d1)*math.cos(d2)*math.sin(dra/2)**2
+    return 2*math.asin(math.sqrt(min(1,max(0,h))))*206264.806247
 
 def merge_outputs(results,catalogue_path,decisions_path):
     catalogue=read_csv(catalogue_path,CATALOGUE_HEADER)
     decisions=read_csv(decisions_path,DECISION_HEADER)
     decision_by_seq={str(r['seq']):r for r in decisions}
     cat_by_seq={str(r['seq']):r for r in catalogue}
-    for result in [r for r in results if r['status']=='accepted']:
+    accepted=[r for r in results if r['status']=='accepted']
+    for result in accepted:
         seq=str(result['seq'])
         same_seq=cat_by_seq.get(seq)
         if same_seq:
@@ -162,78 +144,174 @@ def write_decisions_only(results,decisions_path):
 def aborted_result(item):
     return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
             'submitted_by':item.get('submitted_by',''),'status':'review','reason':'ztf_throttled_abort',
-            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort','ztf_points':{'g':0,'r':0},
-                               'ztf_errors':[],'source':'ztf','source_reason':'ztf_insufficient_points'},'catalogue_row':None}
+            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort'},'catalogue_row':None}
 
-def is_no_measurement(result):
+def gateway_post(url,body,timeout=30):
+    data=json.dumps(body).encode('utf-8')
+    req=urllib.request.Request(url,data=data,headers={'Content-Type':'application/json'},method='POST')
+    try:
+        with urllib.request.urlopen(req,timeout=timeout) as response:
+            status=response.status
+            text=response.read().decode('utf-8','replace')
+    except urllib.error.HTTPError as exc:
+        status=exc.code
+        text=exc.read().decode('utf-8','replace')
+    try:
+        payload=json.loads(text)
+    except Exception:
+        payload={'ok':False,'error':'Gateway returned non-JSON response','body':text}
+    return status,payload,text
+
+def result_failure(result):
     measured=result.get('measured_values') or {}
     points=measured.get('ztf_points') or measured.get('band_points') or {}
-    if points.get('g',0)!=0 or points.get('r',0)!=0: return False
-    return measured.get('source_reason') in NO_MEASUREMENT_REASONS
+    no_usable_ztf=(points.get('g',0)==0 and points.get('r',0)==0 and bool(measured.get('ztf_errors')))
+    varchive_unreachable=(measured.get('source')=='varchive' and measured.get('source_reason')=='varchive_unreachable')
+    return no_usable_ztf or varchive_unreachable
+
+def error_band_counts(results):
+    counts={'g':0,'r':0}
+    for result in results:
+        errors=(result.get('measured_values') or {}).get('ztf_errors') or []
+        for error in errors:
+            text=str(error).lower()
+            if text.startswith('g:'):counts['g']+=1
+            elif text.startswith('r:'):counts['r']+=1
+    return counts
+
+def aborted_result(item):
+    return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+            'submitted_by':item.get('submitted_by',''),'status':'review','reason':'ztf_throttled_abort',
+            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort'}}
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--batch',required=True);p.add_argument('--catalogue',default='catalogue.csv')
-    p.add_argument('--decisions',default='decisions.csv');p.add_argument('--results',default='results.json')
-    p.add_argument('--max-objects',type=int,default=RUN_OBJECT_CAP);p.add_argument('--workers',type=int,default=MAX_WORKERS)
+    p.add_argument('--batch',help='Optional local batch JSON; if omitted, drain the authenticated queue gateway')
+    p.add_argument('--catalogue',default='catalogue.csv')
+    p.add_argument('--decisions',default='decisions.csv')
+    p.add_argument('--results',default='results.json')
+    p.add_argument('--max-objects',type=int,default=0,help='0 means unlimited; queue determines work')
+    p.add_argument('--workers',type=int,default=10)
+    p.add_argument('--claim-page',type=int,default=100)
+    p.add_argument('--budget-minutes',type=float,default=270)
     a=p.parse_args()
-    if not 1<=a.workers<=MAX_WORKERS: p.error(f'--workers must be between 1 and {MAX_WORKERS}')
-    with open(a.batch,encoding='utf-8') as f: payload=json.load(f)
-    items=payload.get('items',[])
-    cap=min(a.max_objects,RUN_OBJECT_CAP)
-    if len(items)>cap:
-        print(f'Claimed items: {len(items)}; processing the first {cap}; {len(items)-cap} stay leased and return on the next run')
-        items=items[:cap]
-    if not items:
-        print('Nothing claimed; no work to do.')
-        with open(a.results,'w',encoding='utf-8') as f: json.dump({'results':[]},f)
-        print(json.dumps({'processed':0,'accepted':0,'review':0,'rejected':0}))
-        return 0
-    results=[];abort_guard=False;next_guard_check=GUARD_WINDOW
-    with concurrent.futures.ThreadPoolExecutor(max_workers=a.workers) as pool:
-        for offset in range(0,len(items),GUARD_WINDOW):
-            chunk=items[offset:offset+GUARD_WINDOW]
-            futures={pool.submit(verify_item,item):item for item in chunk}
-            completed_chunk=[]
-            for future in concurrent.futures.as_completed(futures):
-                try:
-                    completed_chunk.append(future.result())
-                except Exception as exc:
+    if a.workers<1:raise ValueError('--workers must be positive')
+    if a.max_objects<0:raise ValueError('--max-objects must be zero (unlimited) or positive')
+    a.claim_page=max(1,min(int(a.claim_page),2000))
+    a.workers=min(a.workers,MAX_WORKERS)
+    if a.budget_minutes<=0:raise ValueError('--budget-minutes must be positive')
+    started=time.monotonic();deadline=started+a.budget_minutes*60
+    gateway=os.environ.get('GATEWAY_URL','').strip()
+    secret=os.environ.get('WORKER_SECRET','').strip()
+    local_items=None
+    if a.batch:
+        with open(a.batch,encoding='utf-8') as f:local_items=json.load(f).get('items',[])
+    elif not gateway or not secret:
+        raise RuntimeError('GATEWAY_URL and WORKER_SECRET are required when --batch is not supplied')
+    completed_total=0;claimed_total=0;released_total=0;unfinished_total=0
+    stop_reason='queue empty';guard_next=50;abort_guard=False
+    all_results=[];page_sizes=[];decisions={'accepted':0,'review':0,'rejected':0}
+    failure_count=0;checked_count=0;checked_failures=0
+    while True:
+        if a.max_objects and claimed_total>=a.max_objects:
+            stop_reason='target reached';break
+        if time.monotonic()>=deadline-PAGE_RESERVE_S:
+            stop_reason='time budget';break
+        if local_items is not None:
+            if claimed_total>=len(local_items):
+                stop_reason='queue empty';break
+            limit=min(a.claim_page,len(local_items)-claimed_total)
+            page=local_items[claimed_total:claimed_total+limit]
+        else:
+            remaining=(a.max_objects-claimed_total) if a.max_objects else a.claim_page
+            limit=min(a.claim_page,remaining)
+            status,claim,raw=gateway_post(gateway,{'action':'claim','secret':secret,'owner':'github-actions','limit':limit})
+            if status<200 or status>=300 or not claim.get('ok'):
+                print(f'Claim failed: HTTP {status}; response={raw}')
+                raise SystemExit(1)
+            page=claim.get('items') or []
+            claimed_count=int(claim.get('count',len(page)) or 0)
+            if claimed_count==0 or not page:
+                stop_reason='queue empty';break
+        page_sizes.append(len(page));claimed_total+=len(page)
+        page_results=[];leftovers=[];abort_this_page=False
+        cursor=0
+        while cursor<len(page):
+            if time.monotonic()>=deadline:
+                leftovers.extend(page[cursor:]);break
+            until_guard=guard_next-completed_total
+            chunk_size=min(PROCESS_CHUNK_MAX,a.workers,len(page)-cursor,until_guard if until_guard>0 else PROCESS_CHUNK_MAX)
+            chunk=page[cursor:cursor+chunk_size]
+            cursor+=len(chunk)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=chunk_size) as pool:
+                futures={pool.submit(verify_item,item):item for item in chunk}
+                for future in concurrent.futures.as_completed(futures):
                     item=futures[future]
-                    completed_chunk.append({'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-                        'submitted_by':item.get('submitted_by',''),'status':'review',
-                        'reason':f'worker_exception: {type(exc).__name__}: {exc}',
-                        'measured_values':{'error_type':type(exc).__name__,'error':str(exc),
-                                           'ztf_points':{'g':0,'r':0},'ztf_errors':[str(exc)],
-                                           'source':'ztf','source_reason':'ztf_insufficient_points'},'catalogue_row':None})
-            results.extend(completed_chunk)
-            print(f'progress completed={len(results)}/{len(items)} rejected={sum(r["status"]=="rejected" for r in results)} review={sum(r["status"]=="review" for r in results)}')
-            while len(results)>=next_guard_check:
-                completed=next_guard_check
-                failures=sum(1 for result in results[:completed] if is_no_measurement(result))
-                rate=failures/completed
-                print(f'ABORT_GUARD check completed={completed} failures={failures} rate={rate:.1%} threshold={GUARD_THRESHOLD:.0%}')
-                if rate>GUARD_THRESHOLD:
-                    abort_guard=True
-                    skipped=items[completed:]
-                    print(f'ABORT_GUARD triggered completed={completed} failures={failures} rate={rate:.1%} threshold={GUARD_THRESHOLD:.0%}; skipped={len(skipped)}')
-                    results.extend(aborted_result(item) for item in skipped)
-                    break
-                next_guard_check+=GUARD_WINDOW
-            if abort_guard:
+                    try:result=future.result()
+                    except Exception as exc:
+                        result={'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+                                'submitted_by':item.get('submitted_by',''),'status':'review','reason':f'worker_exception: {type(exc).__name__}: {exc}',
+                                'measured_values':{'error_type':type(exc).__name__,'error':str(exc)}}
+                    page_results.append(result);all_results.append(result);completed_total+=1
+                    if result['status'] in decisions:decisions[result['status']]+=1
+                    if result_failure(result):failure_count+=1
+                    if completed_total==guard_next:
+                        rate=failure_count/completed_total
+                        bands=error_band_counts(all_results)
+                        print(f'ABORT_GUARD check completed={completed_total} failures={failure_count} rate={rate:.1%} threshold=20%')
+                        checked_count=completed_total;checked_failures=failure_count
+                        if rate>GUARD_FAILURE_RATE:
+                            abort_guard=True;abort_this_page=True
+                        guard_next+=50
+                # If this exact boundary triggered, the active chunk is fully joined before stopping submissions.
+            if abort_this_page:
+                leftovers.extend(page[cursor:])
                 break
-    results.sort(key=lambda x:int(x['seq']) if str(x['seq']).isdigit() else 0)
-    if abort_guard:
-        write_decisions_only(results,a.decisions)
-    else:
-        merge_outputs(results,a.catalogue,a.decisions)
-    # Respondent email is intentionally excluded from all result files and the API callback.
-    queued=[r for r in results if 'abort_guard' not in (r.get('measured_values') or {})]
-    held=len(results)-len(queued)
+        if abort_guard:
+            stubs=[aborted_result(item) for item in leftovers]
+            page_results.extend(stubs);all_results.extend(stubs)
+            for row in stubs:decisions['review']+=1
+            stop_reason='abort guard';leftovers=[]
+        # Persist decisions/catalogue and complete once for this claimed page.
+        merge_outputs(page_results,a.catalogue,a.decisions)
+        if local_items is None:
+            completion=[{k:r.get(k) for k in ('seq','status','reason','measured_values')} for r in page_results]
+            status,out,raw=gateway_post(gateway,{'action':'complete','secret':secret,'owner':'github-actions','results':completion})
+            if status<200 or status>=300 or not out.get('ok'):
+                print(f'Complete failed: HTTP {status}; full response body: {raw}')
+                p.error(json.dumps(out,ensure_ascii=False))
+            completed_seqs=set(str(x) for x in out.get('completed',[]))
+            unfinished_total+=max(0,len(completion)-len(completed_seqs))
+            if leftovers:
+                seqs=[str(item.get('seq','')) for item in leftovers]
+                status,out,raw=gateway_post(gateway,{'action':'release','secret':secret,'owner':'github-actions','seqs':seqs,'reason':'time budget'})
+                if not out.get('ok') and 'Unknown action' in str(out.get('error','')):
+                    print('WARNING: gateway does not support release; untouched rows remain leased and will be re-offered after lease expiry.')
+                elif not out.get('ok'):
+                    print(f'WARNING: release failed HTTP {status}; response={raw}; untouched rows remain leased for expiry recovery.')
+                else:
+                    released_total+=len(out.get('released',[]))
+        else:
+            released_total+=len(leftovers)
+        if leftovers and not abort_guard:
+            unfinished_total+=len(leftovers)
+            stop_reason='time budget'
+        if abort_guard:break
+        if leftovers:break
+        if local_items is not None and claimed_total>=len(local_items):
+            stop_reason='queue empty';break
+    # Write all run results for inspection; CSV writers above preserve the established schemas.
     with open(a.results,'w',encoding='utf-8') as f:
-        json.dump({'results':[{k:r[k] for k in ('seq','status','reason','measured_values')} for r in queued]},f,ensure_ascii=False,indent=2)
-    if held: print(f'held back {held} unstarted objects from queue completion; they stay leased for the next run')
-    print(json.dumps({'processed':len(results),'accepted':sum(r['status']=='accepted' for r in results),
-                      'review':sum(r['status']=='review' for r in results),
-                      'rejected':sum(r['status']=='rejected' for r in results)}))
+        json.dump({'results':[{k:r.get(k) for k in ('seq','status','reason','measured_values')} for r in all_results]},f,ensure_ascii=False,indent=2)
+    rate=(checked_failures/checked_count) if checked_count else 0.0
+    bands=error_band_counts(all_results)
+    page_text=' + '.join(str(n) for n in page_sizes) if page_sizes else '0'
+    drained=stop_reason=='queue empty'
+    print(f'Claim pages: {page_text} = {sum(page_sizes)}   (queue drained: {"yes" if drained else "no"})')
+    print(f'Time budget: {a.budget_minutes:g} min (workflow hard limit 300)')
+    print('STOP reason: '+stop_reason)
+    print(f'Completed: {completed_total}   Released back to queue: {released_total}   Claimed but unfinished: {unfinished_total}')
+    print(f"Decisions: accepted={decisions['accepted']} review={decisions['review']} rejected={decisions['rejected']}")
+    print(f'Failure rate: {rate:.1%} ({checked_failures}/{checked_count})  g:{bands["g"]} r:{bands["r"]}')
+    return 0
 if __name__=='__main__': main()
