@@ -77,7 +77,7 @@ jobs:
           try:
               parsed_gateway = urlparse(gateway)
               if parsed_gateway.scheme != 'https' or not parsed_gateway.netloc or not parsed_gateway.hostname:
-                  raise ValueError('must be a valid https:// URL to the deployed Apps Script web app ending in /exec')
+                  raise ValueError('must be a valid HTTPS URL to the deployed Apps Script web app ending in /exec')
           except Exception as exc:
               finish(False, gateway_name+': '+str(exc)+'; expected a valid https:// Apps Script web-app /exec URL')
 
@@ -101,66 +101,11 @@ jobs:
               finish(False, variable+': network/read failure for configured QueuePublic URL ('+type(exc).__name__+': '+str(exc)+')', show_notice=False, exit_code=1)
           finish(True)
           PY
-      - name: Gateway probe — heartbeat, authorization, claim, release
-        if: steps.queue_preflight.outputs.configured == 'true'
-        env:
-          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from urllib.request import Request, urlopen
-
-          url = os.environ.get('DISCO_GATEWAY_URL', '').strip()
-          secret = os.environ.get('DISCO_WORKER_SECRET', '').strip()
-          print('gateway configured:', bool(url), '| secret length:', len(secret))
-          if not url or not secret:
-              print('PROBE ABORTED: missing DISCO_GATEWAY_URL or DISCO_WORKER_SECRET')
-              raise SystemExit(0)
-
-          def post(payload):
-              data = json.dumps(payload).encode('utf-8')
-              req = Request(url, data=data, headers={'Content-Type': 'application/json'}, method='POST')
-              with urlopen(req, timeout=180) as r:
-                  return r.status, r.read().decode('utf-8', 'replace')
-
-          def show(label, payload):
-              try:
-                  status, text = post(payload)
-                  print(label, 'HTTP', status, '->', text[:900])
-                  try:
-                      return json.loads(text)
-                  except Exception:
-                      return {}
-              except Exception as exc:
-                  print(label, 'ERROR', type(exc).__name__, exc)
-                  return {}
-
-          show('heartbeat', {'action': 'heartbeat', 'secret': secret})
-          show('complete(empty)', {'action': 'complete', 'secret': secret, 'owner': 'github-actions', 'results': []})
-          claim = show('claim(2)', {'action': 'claim', 'secret': secret, 'owner': 'github-actions', 'limit': 2})
-          seqs = [str(i.get('seq')) for i in (claim.get('items') or [])]
-          print('claimed seqs:', seqs)
-          if seqs:
-              show('release', {'action': 'release', 'secret': secret, 'owner': 'github-actions', 'seqs': seqs, 'reason': 'gateway probe'})
-          print('probe done')
-          PY
       - uses: actions/checkout@v4
         if: steps.queue_preflight.outputs.configured == 'true'
         with:
           ref: main
           persist-credentials: true
-      - name: Inspect how batch_verify.py receives the queue
-        if: steps.queue_preflight.outputs.configured == 'true'
-        run: |
-          echo '--- environment names the script reads ---'
-          grep -n "environ\|getenv" batch_verify.py | head -30 || true
-          echo '--- action routing ---'
-          grep -n "action" batch_verify.py | head -30 || true
-          echo '--- claim response keys ---'
-          grep -n "items\|objects\|count\|more" batch_verify.py | head -30 || true
-          echo '--- argument names ---'
-          grep -n "add_argument" batch_verify.py | head -30 || true
       - uses: actions/setup-python@v5
         if: steps.queue_preflight.outputs.configured == 'true'
         with:
@@ -173,9 +118,7 @@ jobs:
         env:
           GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 150000 --workers 10 --claim-page 100 --budget-minutes 270
+        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects 0 --workers 10 --claim-page 100 --budget-minutes 270
       - name: Commit catalogue and decisions atomically
         if: steps.queue_preflight.outputs.configured == 'true'
         run: |
