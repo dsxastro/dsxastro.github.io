@@ -1,1 +1,1 @@
-seq,id,ra,dec,dip_depth,dip_duration,wise_excess,submitted_by,literature_discoverer,date,status
+seq,id,ra,dec,dip_depth,dip_duration,class,class_by,class_date,tier,score,wise_excess,submitted_by,literature_discoverer,date,status
