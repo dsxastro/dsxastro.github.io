@@ -97,7 +97,7 @@ summary{cursor:pointer;font-weight:600}
 <a href="./index.html" >Overview</a>
 <a href="./catalogue.html" class="on">Catalogue</a>
 <a href="./method.html" >Method</a>
-<a href="https://docs.google.com/forms/d/e/1FAIpQLSc_PLACEHOLDER/viewform" target="_blank" rel="noopener">Submit</a>
+<a href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit</a>
 </div></div></nav>
 <div class="wrap" style="padding-top:30px">
 <div id="demo-warn" class="demo" hidden><strong>Offline preview.</strong> The live <code>catalogue.csv</code> could not be read in this sandbox, so six sample records are displayed to show the layout. On the published site the real catalogue is always loaded.</div>
@@ -120,10 +120,11 @@ summary{cursor:pointer;font-weight:600}
 <footer><div class="wrap">
 <div>DISCO — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>
 <script>
 /* ---- DSX core: CSV load, search, helpers ---- */
+var MAIL_ADDR='dsx.catalogue@gmail.com';
 var DSX_CLASSES = ['unclassified','Young-star dust dip','VY Scl low state','RCB blue decline','Planetesimal debris','Other aperiodic dip'];
 var DSX_CLASSC = {'unclassified':'c0','Young-star dust dip':'c1','VY Scl low state':'c2','RCB blue decline':'c3','Planetesimal debris':'c4','Other aperiodic dip':'c5'};
 
@@ -148,11 +149,13 @@ function toRecords(text){
   var recs=[];
   for(var r=1;r<rows.length;r++){
     var line=rows[r]; if(!line||!String(line[0]||'').trim())continue;
+    if(line.length<head.length){line=line.slice();while(line.length<head.length)line.push('');}
     var o={},i;
     for(i=0;i<head.length;i++)o[head[i]]=line[i]===undefined?'':String(line[i]).trim();
     if(String(o.status||'accepted').toLowerCase()!=='accepted')continue;
     o.ra=parseFloat(o.ra);o.dec=parseFloat(o.dec);
     o.depth=parseFloat(o.dip_depth);o.dur=parseFloat(o.dip_duration);o.score=parseFloat(o.score);
+    o.depthErr=parseFloat(o.depth_err);o.nev=parseInt(o.n_events,10);o.verified=String(o.verified_by||'').trim();
     if(!isFinite(o.ra)||!isFinite(o.dec))continue;
     recs.push(o);
   }
@@ -167,7 +170,7 @@ function typeProposalMail(r){
   var c=className(r), who=r.class_by||'';
   var subject='Type proposal for '+r.seq+(c==='unclassified'?'':' (currently: '+c+')');
   var body='DSX record: '+r.seq+'\nPosition: '+r.id+'\nRA '+r.ra+' / Dec '+r.dec+'\n\nProposed type (one of: '+DSX_CLASSES.slice(1).join(' | ')+'):\n\nWhy do you think so? (reference, paper, light-curve argument)\n\nYour name (credit on the record page):\n';
-  return 'mailto:dsx.catalogue@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+  return 'https://mail.google.com/mail/?view=cm&fs=1&to='+MAIL_ADDR+'&su='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
 }
 /* --- coord search: "100.5 9.8" | "100.5,9.8" | "100.5 +9.8" | "06:42:00 +09:48:00" --- */
 function parseSexa(t){var m=String(t).match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);if(!m)return null;return (+m[1])+(+m[2])/60+(+(m[3]||0))/3600;}
@@ -253,7 +256,7 @@ function renderList(){
   var pool=cf?RECS.filter(function(r){return className(r)===cf;}):RECS;
   if(!q){
     hint.textContent='Position search radius: 30 arcseconds. Type a position to check whether a star is already catalogued.';
-    if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small">Screening is running. New records appear here as soon as they are accepted.</div></div>';return;}
+    if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small" style="max-width:520px;margin:0 auto 14px">Screening is running. New records appear here as soon as they are accepted — each one passes three vetoes and a human review.</div><a class="btn primary" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit the first candidate</a> <a class="btn soft" href="./method.html">How screening works</a></div>';return;}
     var html='<p class="small" style="margin:18px 0 0">'+pool.length+' record(s)'+(cf?' of type '+esc(cf):'')+'.</p>';
     DSX_CLASSES.forEach(function(c){
       var rows=pool.filter(function(r){return className(r)===c;});
@@ -270,7 +273,7 @@ function renderList(){
     if(!res.hits.length){
       panel.innerHTML='<div class="notfound" style="margin-top:16px"><div class="big">Not catalogued</div>'
         +'<p class="small" style="max-width:520px;margin:0 auto 14px">No DSX record lies within 30 arcseconds of RA '+res.ra+'°, Dec '+res.dec+'°. This position has not passed through the screening pipeline.</p>'
-        +'<a class="btn primary" href="mailto:dsx.catalogue@gmail.com?subject='+encodeURIComponent('Candidate submission: RA '+res.ra+' Dec '+res.dec)+'&body='+encodeURIComponent('RA (degrees): '+res.ra+'\nDec (degrees): '+res.dec+'\n\nWhere did you find it?\n\nYour name:\nEmail:')+'">Submit this position</a> '
+        +'<a class="btn primary" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit this position</a> '
         +'<a class="btn soft" href="./method.html">How screening works</a></div>';
       return;
     }
@@ -316,8 +319,10 @@ function renderDetail(seq){
   +'<div class="kv">'
   +kv('Right ascension','RA '+r.ra.toFixed(4)+'° &nbsp;<span class="small">'+fmtRa(r.ra)+'</span>',false)
   +kv('Declination','Dec '+r.dec.toFixed(4)+'° &nbsp;<span class="small">'+fmtDec(r.dec)+'</span>',false)
-  +kv('Dip depth',(isFinite(r.depth)?r.depth.toFixed(2)+' mag':'—'),true)
+  +kv('Dip depth',(isFinite(r.depth)?r.depth.toFixed(2)+' mag'+(isFinite(r.depthErr)?' <span class="small">&plusmn; '+r.depthErr.toFixed(2)+'</span>':''):'—'),true)
   +kv('Dip duration',(isFinite(r.dur)?r.dur.toFixed(2)+' days':'—'),true)
+  +kv('Independent events',(isFinite(r.nev)&&r.nev>0?String(r.nev):'—'),true)
+  +kv('Independent verification',(r.verified?esc(r.verified):'<span class="small">None yet — see the method page</span>'),false)
   +kv('Screening score',(isFinite(r.score)?r.score+' / 10':'—'),true)
   +kv('Submitted by',r.submitted_by?esc(r.submitted_by):'—',false)
   +kv('Literature discoverer',r.literature_discoverer?esc(r.literature_discoverer):'—',false)
@@ -328,6 +333,7 @@ function renderDetail(seq){
   +'<button class="btn soft" id="copy-link" type="button">Copy link to this record</button>'
   +'<a class="btn soft" href="./method.html">What these numbers mean</a>'
   +'</div>'
+  +'<p class="small" style="margin-top:14px">Depth uncertainty is the 1&sigma; photometric error of the survey points at dip minimum, not a formal fitting error. Event count is the number of independent fading events detected in the two bands.</p>'
   +'<p class="small" style="margin-top:16px">A DSX record is a screened candidate, not a confirmed discovery. The type is an interpretation of the light curve and can be revised; every change is logged with its justification.</p>'
   +'</div>';
   var btn=$('copy-link');

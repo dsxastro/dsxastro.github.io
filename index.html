@@ -97,7 +97,7 @@ summary{cursor:pointer;font-weight:600}
 <a href="./index.html" class="on">Overview</a>
 <a href="./catalogue.html" >Catalogue</a>
 <a href="./method.html" >Method</a>
-<a href="https://docs.google.com/forms/d/e/1FAIpQLSc_PLACEHOLDER/viewform" target="_blank" rel="noopener">Submit</a>
+<a href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit</a>
 </div></div></nav>
 <header class="hero"><div class="wrap">
 <div class="tag">Public catalogue · aperiodic deep occulters</div>
@@ -149,13 +149,30 @@ summary{cursor:pointer;font-weight:600}
 <p class="small" style="margin-top:10px">Examples: <a href="./catalogue.html?q=DSX-2026-0014">DSX-2026-0014</a> · <a href="./catalogue.html?q=100.4609%2B9.7725">100.4609 +9.7725</a></p>
 </section>
 
+
+<section class="card" id="cite">
+<h2>Cite this catalogue</h2>
+<p class="small">The catalogue is released as a citable dataset, version by version. Each version has a fixed date and a changelog; records are never renumbered and never deleted, only withdrawn with a reason.</p>
+<pre style="background:#0e1730;color:#dfe5ff;border-radius:12px;padding:18px;overflow:auto;font-size:.84rem;line-height:1.55"><code>@misc{disco2026,
+  author       = {Mokri, Abdeljalil},
+  title        = {{DISCO}: the Dipping Stars Catalogue of
+                  aperiodic deep occulters (DSX)},
+  year         = {2026},
+  version      = {1.0},
+  howpublished = {\url{https://dsxastro.github.io}},
+  note         = {Dataset: catalogue.csv, CC BY 4.0}
+}</code></pre>
+<p class="small" style="margin-top:14px">Machine-readable citation: <a href="./CITATION.cff">CITATION.cff</a>. A DOI is minted at each release through Zenodo; the version DOI stays stable, so a citation keeps pointing at the same data. Until the first DOI is issued, cite with the URL above and the version number.</p>
+<p class="small">If you use a single record, cite the record number — <code>DSX-2026-0014</code> — so it stays traceable.</p>
+</section>
+
 <section class="card" id="submit">
 <h2>Submit a candidate</h2>
 <p>Three routes into the catalogue, all of them screened identically.</p>
 <div class="grid g3">
-<div><h3>You have coordinates</h3><p class="small">Send a position, a name and an email address. The form asks nothing else. Your candidate joins the screening queue within 15 minutes.</p><p><a class="btn soft" id="form-btn" href="mailto:dsx.catalogue@gmail.com?subject=Candidate%20submission">Request the submission form</a></p></div>
-<div><h3>You know a published dipper</h3><p class="small">If a star with a deep aperiodic dip is already in the literature, send the reference. These enter as Tier 2 — catalogued, but marked as previously published.</p><p><a href="mailto:dsx.catalogue@gmail.com?subject=Literature%20reference%20for%20the%20catalogue">Send a reference</a></p></div>
-<div><h3>You recognise an object</h3><p class="small">Open any unclassified record and propose a type. If it is verified, your name appears on the record page as the proposer.</p><p><a href="./catalogue.html?class=unclassified">Browse unclassified records</a></p></div>
+<div><h3>You have coordinates</h3><p class="small">Send a position, a name and an email address. The form asks nothing else. Your candidate joins the screening queue within 15 minutes.</p><p><a class="btn soft" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Open the submission form</a></p></div>
+<div><h3>You know a published dipper</h3><p class="small">If a star with a deep aperiodic dip is already in the literature, send the reference. These enter as Tier 2 — catalogued, but marked as previously published.</p><p><a class="btn soft" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dsx.catalogue@gmail.com&amp;su=Literature%20reference%20for%20the%20catalogue&amp;body=Reference%20(ADS%20link%20or%20DOI)%3A%0AObject%3A%0ADip%20depth%20and%20duration%3A%0AYour%20name%3A" target="_blank" rel="noopener">Send a reference</a></p><p class="small">or write to <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p></div>
+<div><h3>You recognise an object</h3><p class="small">Open any unclassified record and propose a type. If it is verified, your name appears on the record page as the proposer.</p><p><a class="btn soft" href="./catalogue.html?class=unclassified">Browse unclassified records</a></p></div>
 </div>
 <p class="small" style="margin-top:16px">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p>
 </section>
@@ -192,11 +209,13 @@ function toRecords(text){
   var recs=[];
   for(var r=1;r<rows.length;r++){
     var line=rows[r]; if(!line||!String(line[0]||'').trim())continue;
+    if(line.length<head.length){line=line.slice();while(line.length<head.length)line.push('');}
     var o={},i;
     for(i=0;i<head.length;i++)o[head[i]]=line[i]===undefined?'':String(line[i]).trim();
     if(String(o.status||'accepted').toLowerCase()!=='accepted')continue;
     o.ra=parseFloat(o.ra);o.dec=parseFloat(o.dec);
     o.depth=parseFloat(o.dip_depth);o.dur=parseFloat(o.dip_duration);o.score=parseFloat(o.score);
+    o.depthErr=parseFloat(o.depth_err);o.nev=parseInt(o.n_events,10);o.verified=String(o.verified_by||'').trim();
     if(!isFinite(o.ra)||!isFinite(o.dec))continue;
     recs.push(o);
   }
@@ -265,8 +284,6 @@ var DEMO_CSV='seq,id,ra,dec,dip_depth,dip_duration,class,class_by,class_date,tie
 
 </script>
 <script>
-var FORM_URL=''; /* colle ici l'URL du Google Form quand tu veux le bouton direct */
-if(FORM_URL){var b=document.getElementById('form-btn');b.href=FORM_URL;b.textContent='Open the submission form';}
 document.getElementById('home-search').addEventListener('submit',function(e){
   e.preventDefault();var v=document.getElementById('home-q').value.trim();
   location.href='./catalogue.html'+(v?'?q='+encodeURIComponent(v):'');

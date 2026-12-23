@@ -97,7 +97,7 @@ summary{cursor:pointer;font-weight:600}
 <a href="./index.html" >Overview</a>
 <a href="./catalogue.html" >Catalogue</a>
 <a href="./method.html" class="on">Method</a>
-<a href="https://docs.google.com/forms/d/e/1FAIpQLSc_PLACEHOLDER/viewform" target="_blank" rel="noopener">Submit</a>
+<a href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit</a>
 </div></div></nav>
 <header class="hero" style="padding:52px 0 44px"><div class="wrap">
 <div class="tag">Method</div>
@@ -137,9 +137,11 @@ summary{cursor:pointer;font-weight:600}
 <div><div class="k">Record</div><div class="v">DSX-YYYY-NNNN · permanent, never reused</div></div>
 <div><div class="k">Designation</div><div class="v">DSX JHHMMSS±DDMMSS · position-based</div></div>
 <div><div class="k">Position</div><div class="v">RA / Dec in degrees and sexagesimal</div></div>
-<div><div class="k">Depth &amp; duration</div><div class="v">Measured on public survey photometry</div></div>
+<div><div class="k">Depth &amp; duration</div><div class="v">Measured on public survey photometry, with 1&sigma; uncertainty</div></div>
+<div><div class="k">Independent events</div><div class="v">How many separate fades were detected</div></div>
 <div><div class="k">Type</div><div class="v">Unknown, or one of six classes</div></div>
 <div><div class="k">Type proposed by</div><div class="v">The person credited for the classification</div></div>
+<div><div class="k">Independent verification</div><div class="v">A named confirmation — spectrum, published study — or none yet</div></div>
 <div><div class="k">Tier</div><div class="v">1 = discovery-tier · 2 = previously published</div></div>
 <div><div class="k">Submitted by</div><div class="v">Whoever sent the position</div></div>
 </div>
@@ -190,7 +192,7 @@ summary{cursor:pointer;font-weight:600}
 <footer><div class="wrap">
 <div>DISCO — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>
 <script>
 /* ---- DSX core: CSV load, search, helpers ---- */
@@ -218,11 +220,13 @@ function toRecords(text){
   var recs=[];
   for(var r=1;r<rows.length;r++){
     var line=rows[r]; if(!line||!String(line[0]||'').trim())continue;
+    if(line.length<head.length){line=line.slice();while(line.length<head.length)line.push('');}
     var o={},i;
     for(i=0;i<head.length;i++)o[head[i]]=line[i]===undefined?'':String(line[i]).trim();
     if(String(o.status||'accepted').toLowerCase()!=='accepted')continue;
     o.ra=parseFloat(o.ra);o.dec=parseFloat(o.dec);
     o.depth=parseFloat(o.dip_depth);o.dur=parseFloat(o.dip_duration);o.score=parseFloat(o.score);
+    o.depthErr=parseFloat(o.depth_err);o.nev=parseInt(o.n_events,10);o.verified=String(o.verified_by||'').trim();
     if(!isFinite(o.ra)||!isFinite(o.dec))continue;
     recs.push(o);
   }
