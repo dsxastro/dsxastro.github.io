@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Method — DISCO · DSX Astro</title>
+<meta name="description" content="How a star enters the catalogue: three vetoes, a screening score, human review, and what a DSX record does not claim.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Method — DISCO">
+<meta property="og:description" content="Three vetoes, a screening score, human review — and what a DSX record does not claim.">
+<meta name="twitter:card" content="summary">
+<meta property="og:site_name" content="DISCO · DSX Astro">
+<meta name="theme-color" content="#0e1730">
+<style>
+:root{--ink:#111a36;--muted:#5b6885;--blue:#435be8;--bg:#f6f8fd;--line:#e2e7f2;--card:#fff;--soft:#eef2ff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1060px;margin:0 auto;padding:0 22px}
+nav.top{background:#0e1730;color:#fff;position:sticky;top:0;z-index:50;border-bottom:1px solid #1d2947}
+nav.top .wrap{display:flex;align-items:center;gap:22px;height:58px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.02em;color:#fff}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:#5b7bff;box-shadow:0 0 12px #5b7bff}
+nav.top .links{margin-left:auto;display:flex;gap:20px;font-size:.92rem}
+nav.top a{color:#c3cdec}nav.top a:hover{color:#fff;text-decoration:none}
+nav.top a.on{color:#fff;font-weight:600}
+header.hero{background:linear-gradient(160deg,#0e1730 0%,#16224a 55%,#1b2a63 100%);color:#fff;padding:64px 0 56px}
+.tag{color:#9db0ff;text-transform:uppercase;letter-spacing:.16em;font-size:.74rem;font-weight:700}
+h1{font-size:clamp(2.2rem,6vw,3.9rem);line-height:1.02;margin:14px 0 16px;letter-spacing:-.02em}
+header.hero p.lead{max-width:700px;color:#d5ddfa;font-size:1.08rem;margin:0 0 22px}
+.badge{display:inline-block;border:1px solid #43539a;background:#ffffff12;border-radius:999px;padding:6px 13px;color:#d9e1ff;font-size:.8rem;font-weight:500}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+.btn{display:inline-block;border-radius:10px;padding:11px 20px;font-weight:600;font-size:.95rem;border:1px solid transparent;cursor:pointer}
+.btn.primary{background:#5b7bff;color:#fff}.btn.primary:hover{background:#4a68f0;text-decoration:none}
+.btn.ghost{border-color:#44538f;color:#dfe5ff}.btn.ghost:hover{background:#ffffff12;text-decoration:none}
+.btn.soft{background:var(--soft);color:var(--blue);border-color:#d5ddff}.btn.soft:hover{background:#e3e9ff;text-decoration:none}
+main{padding:34px 0 10px}
+section{margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 6px 24px #16224a0a}
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+h2{font-size:1.45rem;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:1.05rem;margin:0 0 8px}
+p{margin:0 0 12px}
+.muted{color:var(--muted)}
+.small{font-size:.87rem;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px;margin:6px 0 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.stat .n{font-size:1.9rem;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.stat .l{font-size:.8rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin-top:4px}
+.chips{display:flex;flex-wrap:wrap;gap:9px;margin:14px 0 0}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:.87rem;font-weight:600;color:var(--ink);cursor:pointer}
+.chip:hover{border-color:#c3cdf0;text-decoration:none}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.dotc{width:9px;height:9px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.c0{background:#8c98b4}.c1{background:#e0952e}.c2{background:#3f7be0}.c3{background:#6b4fd8}.c4{background:#1f9e8b}.c5{background:#57617d}
+.searchbar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0}
+input[type=text],select{font:inherit;border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:#fff;color:var(--ink);min-width:0}
+input[type=text]{flex:1 1 320px}
+input[type=text]:focus,select:focus{outline:2px solid #c3cdf0;outline-offset:1px}
+table.rows{width:100%;border-collapse:collapse;margin-top:8px}
+table.rows th{text-align:left;font-size:.74rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.rows td{padding:11px 12px;border-bottom:1px solid #eef1f8;font-size:.93rem;vertical-align:middle}
+table.rows tr:hover td{background:#fafbff}
+table.rows a.id{font-weight:600;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.79rem;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:#f8f9fe;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:18px 0 0}
+.kv>div{padding:14px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:#fff}
+.kv .k{font-size:.73rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700;margin-bottom:3px}
+.kv .v{font-size:1rem;font-weight:600;word-break:break-word}
+.kv .v.mono{font-variant-numeric:tabular-nums;font-weight:600}
+.clsbox{display:flex;align-items:center;gap:14px;border-radius:14px;padding:18px 20px;background:var(--soft);border:1px solid #d5ddff;margin:18px 0 0}
+.clsbox .name{font-size:1.25rem;font-weight:700;letter-spacing:-.01em}
+.clsbox .sub{font-size:.86rem;color:var(--muted)}
+.notfound{border:1px dashed #c3cdf0;border-radius:14px;padding:26px;text-align:center;background:#fbfcff}
+.notfound .big{font-size:1.2rem;font-weight:700;margin-bottom:6px}
+footer{border-top:1px solid var(--line);margin-top:30px;padding:26px 0 44px;color:var(--muted);font-size:.86rem}
+footer .wrap{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between}
+.demo{background:#fff7e6;border:1px solid #f0d9a8;color:#7a5a12;border-radius:10px;padding:9px 13px;font-size:.84rem;margin:0 0 16px}
+.back{font-size:.88rem;font-weight:600;display:inline-block;margin-bottom:14px}
+table.rows td.n{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+ol.steps{padding-left:20px;margin:10px 0}ol.steps li{margin-bottom:8px}
+.veto{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.veto div{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff}
+.veto b{display:block;color:var(--blue);font-size:.92rem;margin-bottom:2px}
+details{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fff;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:640px){nav.top .links{gap:14px;font-size:.85rem}.card{padding:20px}table.rows th:nth-child(4),table.rows td:nth-child(4){display:none}}
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+<a class="brand" href="./index.html"><span class="dot"></span>DISCO · DSX ASTRO</a>
+<div class="links">
+<a href="./index.html" >Overview</a>
+<a href="./catalogue.html" >Catalogue</a>
+<a href="./method.html" class="on">Method</a>
+<a href="https://docs.google.com/forms/d/e/1FAIpQLSc_PLACEHOLDER/viewform" target="_blank" rel="noopener">Submit</a>
+</div></div></nav>
+<header class="hero" style="padding:52px 0 44px"><div class="wrap">
+<div class="tag">Method</div>
+<h1 style="font-size:clamp(2rem,5vw,3.2rem)">One question,<br>one threshold.</h1>
+<p class="lead">How a star enters the catalogue, what the numbers on a record mean, and what a DSX record does not claim.</p>
+</div></header>
+<main class="wrap">
+
+<section class="card">
+<h2>The question</h2>
+<p>DISCO looks for stars that answer <em>yes</em> to a single question:</p>
+<p class="callout" style="background:var(--soft);border-left:4px solid var(--blue);padding:14px 18px;border-radius:8px"><strong>Does the light of this star drop by at least 0.50 magnitude, for longer than one day, without repeating on a period?</strong></p>
+<p>That question defines a generic category — the <strong>aperiodic deep occulter</strong>. It is deliberately blind to physics: a young star crossed by a dust clump and a fading accretion disc both answer yes, for entirely different reasons. The physics is added later, as a type, by a human.</p>
+</section>
+
+<section class="card">
+<h2>Three vetoes</h2>
+<p>A candidate cannot enter the catalogue if it fails any of these. They are not scored — they are binary.</p>
+<div class="veto">
+<div><b>Depth ≥ 0.50 mag</b>Shallow variability is excluded. The catalogue is about deep fading, the kind that needs dust or gas, not rotation or pulsation.</div>
+<div><b>Duration &gt; 1 day</b>Short drops are dominated by instrumental artefacts and stellar flares. A multi-day fade is a structural event.</div>
+<div><b>Non-periodic</b>Both survey bands must reject a periodic model. This is what excludes the 50 000+ eclipsing binaries: a repeating eclipse is not an occultation event.</div>
+</div>
+</section>
+
+<section class="card">
+<h2>The screening score</h2>
+<p>Above the vetoes, each candidate is scored out of 10 on light-curve quality: how many independent fading events are visible, how well the two survey bands agree in depth (a real dust occultation is achromatic within a few hundredths of a magnitude), photometric precision, saturation, and cadence.</p>
+<p>The score is a <strong>screening aid, not a probability</strong>. It ranks how much a light curve looks like a real event rather than an artefact. It never publishes anything: only a candidate that passes all three vetoes and scores at or above the threshold is sent for human review, and a record exists only after a human accepts it.</p>
+<details><summary>Why is the full criteria table not published?</summary>
+<p class="small" style="margin:10px 0 0">The detailed thresholds and the per-object breakdown are kept internal: they describe how the pipeline is tuned, not what the catalogue claims. The catalogue itself is fully public — every record shows its depth, duration, score and tier. For a specific record, the maintainer can share the screening output on request.</p></details>
+</section>
+
+<section class="card">
+<h2>What a record shows</h2>
+<div class="kv">
+<div><div class="k">Record</div><div class="v">DSX-YYYY-NNNN · permanent, never reused</div></div>
+<div><div class="k">Designation</div><div class="v">DSX JHHMMSS±DDMMSS · position-based</div></div>
+<div><div class="k">Position</div><div class="v">RA / Dec in degrees and sexagesimal</div></div>
+<div><div class="k">Depth &amp; duration</div><div class="v">Measured on public survey photometry</div></div>
+<div><div class="k">Type</div><div class="v">Unknown, or one of six classes</div></div>
+<div><div class="k">Type proposed by</div><div class="v">The person credited for the classification</div></div>
+<div><div class="k">Tier</div><div class="v">1 = discovery-tier · 2 = previously published</div></div>
+<div><div class="k">Submitted by</div><div class="v">Whoever sent the position</div></div>
+</div>
+</section>
+
+<section class="card">
+<h2>The six types</h2>
+<p>Types are interpretations, written by the catalogue maintainer, each with a recorded justification. A record can also stay <em>unknown</em> — an honest and permanent state.</p>
+<div class="grid g3">
+<div><h3>Young-star dust dip</h3><p class="small">A young star whose circumstellar disc throws dust clumps across the line of sight. Deep, irregular, achromatic, often with a blue excess.</p></div>
+<div><h3>VY Scl low state</h3><p class="small">A cataclysmic variable in a temporary low state: the accretion disc fades and the whole system drops by one to several magnitudes.</p></div>
+<div><h3>RCB blue decline</h3><p class="small">A carbon-rich supergiant that ejects a dust cloud. Rare, deep, abrupt, and spectroscopically distinctive.</p></div>
+<div><h3>Planetesimal debris</h3><p class="small">Transits of disrupted planetesimals across a main-sequence star. Shallow to deep, strictly aperiodic.</p></div>
+<div><h3>Other aperiodic dip</h3><p class="small">A confirmed deep aperiodic fade that does not fit the classes above.</p></div>
+<div><h3>Unknown</h3><p class="small">No interpretation yet. Open to proposals.</p></div>
+</div>
+</section>
+
+<section class="card">
+<h2>Proposing a type</h2>
+<ol class="steps">
+<li>Open an <a href="./catalogue.html?class=unclassified">unclassified record</a>.</li>
+<li>Click <strong>Propose a type</strong>. A pre-filled email opens with the record details already inside.</li>
+<li>State which type you propose and why — a published reference, or an argument from the light curve.</li>
+<li>Give the name that should be credited.</li>
+</ol>
+<p>The proposal is verified by the maintainer. If it holds, the type is written on the record and the proposer's name appears on that page. If it does not hold, nothing changes. Every decision — accepted or not — is logged with its justification, and reviewers cannot see who proposed what before judging the evidence.</p>
+</section>
+
+<section class="card">
+<h2>What an accepted record does not claim</h2>
+<ul class="small" style="margin:8px 0 0;padding-left:20px">
+<li>It is not a confirmed discovery. It is a candidate that passed a fixed filter and a human review.</li>
+<li>It is not an independent verification: the photometry comes from public survey data, not from a dedicated follow-up campaign.</li>
+<li>It is not a physical classification unless a type is written, and even then, types can be revised.</li>
+<li>A high score is not a probability, and a low score is not a rejection of the object.</li>
+</ul>
+<p class="small" style="margin-top:14px">Corrections are welcome and are published: if a record is wrong, it is withdrawn and the reason is logged, not quietly deleted.</p>
+</section>
+
+<section class="card">
+<h2>Sources and independence</h2>
+<p class="small">Photometry: public ZTF light curves, retrieved through the NASA/IPAC Infrared Science Archive with the standard artefact mask. Astrometry and candidate selection: public Gaia catalogues and VSX for literature cross-matching. DISCO is an independent project and is not affiliated with ZTF, Gaia, IRSA or VSX.</p>
+<p class="small">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p>
+</section>
+</main>
+
+<footer><div class="wrap">
+<div>DISCO — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
+<div>Records are human-reviewed candidates, not confirmed discoveries.</div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+</div></footer>
+<script>
+/* ---- DSX core: CSV load, search, helpers ---- */
+var DSX_CLASSES = ['unclassified','Young-star dust dip','VY Scl low state','RCB blue decline','Planetesimal debris','Other aperiodic dip'];
+var DSX_CLASSC = {'unclassified':'c0','Young-star dust dip':'c1','VY Scl low state':'c2','RCB blue decline':'c3','Planetesimal debris':'c4','Other aperiodic dip':'c5'};
+
+function parseCSV(text){
+  var out=[],row=[],field='',quoted=false,i,c;
+  for(i=0;i<text.length;i++){
+    c=text[i];
+    if(quoted){ if(c==='"'&&text[i+1]==='"'){field+='"';i++;} else if(c==='"'){quoted=false;} else {field+=c;} }
+    else if(c==='"'){quoted=true;}
+    else if(c===','){row.push(field);field='';}
+    else if(c==='\n'){row.push(field);out.push(row);row=[];field='';}
+    else if(c!=='\r'){field+=c;}
+  }
+  if(field.length||row.length){row.push(field);out.push(row);}
+  return out;
+}
+function toRecords(text){
+  var rows=parseCSV(text);
+  if(!rows.length)return [];
+  var head=rows[0].map(function(h){return String(h).trim();});
+  if(head.indexOf('seq')<0||head.indexOf('ra')<0)return [];
+  var recs=[];
+  for(var r=1;r<rows.length;r++){
+    var line=rows[r]; if(!line||!String(line[0]||'').trim())continue;
+    var o={},i;
+    for(i=0;i<head.length;i++)o[head[i]]=line[i]===undefined?'':String(line[i]).trim();
+    if(String(o.status||'accepted').toLowerCase()!=='accepted')continue;
+    o.ra=parseFloat(o.ra);o.dec=parseFloat(o.dec);
+    o.depth=parseFloat(o.dip_depth);o.dur=parseFloat(o.dip_duration);o.score=parseFloat(o.score);
+    if(!isFinite(o.ra)||!isFinite(o.dec))continue;
+    recs.push(o);
+  }
+  return recs;
+}
+function className(r){var c=String(r.class||'').trim();return c?c:'unclassified';}
+function clsChip(c){return '<span class="dotc '+(DSX_CLASSC[c]||'c0')+'"></span>';}
+function esc(s){return String(s===undefined||s===null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtRa(deg){var h=deg/15,hh=Math.floor(h),mm=Math.floor((h-hh)*60),ss=((h-hh)*60-mm)*60;return (hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm+':'+(ss<10?'0':'')+ss.toFixed(1);}
+function fmtDec(deg){var s=deg<0?'-':'+',a=Math.abs(deg),d=Math.floor(a),m=Math.floor((a-d)*60),sec=((a-d)*60-m)*60;return s+(d<10?'0':'')+d+':'+(m<10?'0':'')+m+':'+(sec<10?'0':'')+sec.toFixed(1);}
+function typeProposalMail(r){
+  var c=className(r), who=r.class_by||'';
+  var subject='Type proposal for '+r.seq+(c==='unclassified'?'':' (currently: '+c+')');
+  var body='DSX record: '+r.seq+'\nPosition: '+r.id+'\nRA '+r.ra+' / Dec '+r.dec+'\n\nProposed type (one of: '+DSX_CLASSES.slice(1).join(' | ')+'):\n\nWhy do you think so? (reference, paper, light-curve argument)\n\nYour name (credit on the record page):\n';
+  return 'mailto:dsx.catalogue@gmail.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
+}
+/* --- coord search: "100.5 9.8" | "100.5,9.8" | "100.5 +9.8" | "06:42:00 +09:48:00" --- */
+function parseSexa(t){var m=String(t).match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);if(!m)return null;return (+m[1])+(+m[2])/60+(+(m[3]||0))/3600;}
+function parseQuery(q){
+  var s=String(q||'').trim(); if(!s)return {kind:'empty'};
+  var parts=s.replace(/[,;]+/g,' ').split(/\s+/).filter(Boolean);
+  if(parts.length===2 && /^[+\-]?\d/.test(parts[0]) && /^[+\-]?\d/.test(parts[1])){
+    var ra=parseFloat(parts[0]),dec=parseFloat(parts[1]);
+    if(isFinite(ra)&&isFinite(dec)){
+      if(parts[0].indexOf(':')>0){var h=parseSexa(parts[0]); if(h!==null)ra=h*15;}
+      if(parts[1].indexOf(':')>0){var dd=parseSexa(parts[1]); if(dd!==null)dec=parts[1][0]==='-'?-Math.abs(dd):dd;}
+      return {kind:'coords',ra:ra,dec:dec};
+    }
+  }
+  return {kind:'text',text:s};
+}
+function sepArcsec(ra1,dec1,ra2,dec2){
+  var d2r=Math.PI/180;
+  var a1=ra1*d2r,a2=ra2*d2r,d1=dec1*d2r,d2=dec2*d2r;
+  var c=Math.sin(d1)*Math.sin(d2)+Math.cos(d1)*Math.cos(d2)*Math.cos(a1-a2);
+  c=Math.max(-1,Math.min(1,c));
+  return Math.acos(c)/d2r*3600;
+}
+function findRecords(recs,q){
+  var p=parseQuery(q);
+  if(p.kind==='coords'){
+    var hits=recs.map(function(r){return {r:r,d:sepArcsec(p.ra,p.dec,r.ra,r.dec)};})
+      .filter(function(x){return x.d<=30;}).sort(function(a,b){return a.d-b.d;});
+    return {kind:'coords',ra:p.ra,dec:p.dec,hits:hits,records:hits.map(function(x){return x.r;})};
+  }
+  if(p.kind==='text'){
+    var t=p.text.toLowerCase().replace(/\s+/g,'');
+    var m=recs.filter(function(r){
+      var id=String(r.id||'').toLowerCase().replace(/\s+/g,'');
+      return String(r.seq||'').toLowerCase().indexOf(t)===0||id.indexOf(t)>=0;
+    });
+    return {kind:'text',text:p.text,records:m,hits:m.map(function(r){return {r:r,d:null};})};
+  }
+  return {kind:'empty',records:recs,hits:recs.map(function(r){return {r:r,d:null};})};
+}
+
+/* Données d'exemple utilisées UNIQUEMENT si catalogue.csv est inaccessible
+   (aperçu hors-ligne). Sur GitHub Pages, le fichier réel est toujours chargé. */
+var DEMO_CSV='seq,id,ra,dec,dip_depth,dip_duration,class,class_by,class_date,tier,score,wise_excess,submitted_by,literature_discoverer,date,status\n'
++'DSX-2026-0001,DSX J064700.0+095200,100.5,9.8,0.71,2.4,VY Scl low state,Sample contributor,2026-11-24,1,8,,Sample submitter,,2026-11-20,accepted\n'
++'DSX-2026-0002,DSX J192000.0+143000,290.0,14.5,1.35,6.2,Young-star dust dip,Sample contributor,2026-11-24,1,9,,Sample submitter,,2026-11-21,accepted\n'
++'DSX-2026-0003,DSX J053400.0-052000,83.5,-5.3333,2.1,11.0,RCB blue decline,,,2,7,,Sample submitter,Sample reference,2026-11-22,accepted\n'
++'DSX-2026-0004,DSX J101500.0-123000,153.75,-12.5,0.62,1.8,unclassified,,,1,7,,Sample submitter,,2026-11-23,accepted\n'
++'DSX-2026-0005,DSX J223300.0+552000,338.25,55.3333,0.88,3.1,unclassified,,,1,8,,Sample submitter,,2026-11-23,accepted\n'
++'DSX-2026-0006,DSX J043200.0+182000,68.0,18.3333,0.55,1.4,Other aperiodic dip,Sample contributor,2026-11-24,1,7,,Sample submitter,,2026-11-24,accepted\n';
+
+</script>
+<script>
+/* page statique */
+</script>
+</body>
+</html>
