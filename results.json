@@ -1,11 +1,11 @@
 {
   "results": [
     {
-      "seq": "DSX-2026-0007",
+      "seq": "DSX-2026-0009",
       "status": "rejected",
       "reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
       "measured_values": {
-        "object": "DSX J202404.8+403636",
+        "object": "DSX J202238.4+403448",
         "source": "varchive",
         "source_reason": "varchive_no_match",
         "varchive_attempts": 1,
@@ -102,10 +102,10 @@
         "stage1_veto_pass": false,
         "stage1_candidate": false,
         "gaia_source_id": "",
-        "id": "DSX J202404.8+403636",
+        "id": "DSX J202238.4+403448",
         "submitted_by": "anonymous",
-        "ra": 306.02,
-        "dec": 40.61,
+        "ra": 305.66,
+        "dec": 40.58,
         "stage1_reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
         "band_points": "not_evaluable — not provided by analysis",
         "band_depth": "not_evaluable — not provided by analysis",
@@ -120,18 +120,18 @@
       }
     },
     {
-      "seq": "DSX-2026-0008",
+      "seq": "DSX-2026-0010",
       "status": "rejected",
       "reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
       "measured_values": {
-        "object": "DSX J202348.0+405512",
+        "object": "DSX J202424.0+405100",
         "source": "varchive",
         "source_reason": "varchive_no_match",
         "varchive_attempts": 1,
         "ztf_errors": [],
         "ztf_points": {
           "g": 0,
-          "r": 334
+          "r": 0
         },
         "ztf_saturated": {
           "g": false,
@@ -221,10 +221,10 @@
         "stage1_veto_pass": false,
         "stage1_candidate": false,
         "gaia_source_id": "",
-        "id": "DSX J202348.0+405512",
+        "id": "DSX J202424.0+405100",
         "submitted_by": "anonymous",
-        "ra": 305.95,
-        "dec": 40.92,
+        "ra": 306.1,
+        "dec": 40.85,
         "stage1_reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
         "band_points": "not_evaluable — not provided by analysis",
         "band_depth": "not_evaluable — not provided by analysis",
