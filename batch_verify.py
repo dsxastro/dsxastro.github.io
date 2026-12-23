@@ -17,7 +17,7 @@ from verify import AUTO_ACCEPT, verdict
 CATALOGUE_HEADER=['seq','id','ra','dec','dip_depth','dip_duration','wise_excess','submitted_by','literature_discoverer','date','status']
 DECISION_HEADER=['seq','status','reason','measured_values']
 RUN_OBJECT_CAP=500
-MAX_WORKERS=10
+MAX_WORKERS=5  # 5 max : la passerelle Apps Script limite les executions simultanees
 RETRY_DELAY_SECONDS=2
 PAGE_RESERVE_S=600
 PROCESS_CHUNK_MAX=6
@@ -150,7 +150,8 @@ def stage1_score(analysis):
     d6=any(bool(pair.get('pass')) and as_number(pair.get('difference_mag')) is not None and as_number(pair.get('difference_mag'))<=0.10 for pair in color_pairs)
     err_values=[as_number(errors.get(b)) for b in ('g','r')]
     d7=all(x is not None and x<=0.10 for x in err_values)
-    d8=all(not bool(saturated.get(b,False)) for b in ('g','r'))
+    # d8 : un critere non mesurable n'est jamais un succes (sinon +1 point offert).
+    d8=bool(saturated) and all(b in saturated and not bool(saturated.get(b)) for b in ('g','r'))
     # d9 : une source absente vaut 'ztf' — le seul chemin de données de ce script.
     d9=(str(m.get('source') or 'ztf')=='ztf') and not bool(m.get('ztf_errors'))
     d10=all(pcounts[b]>=20 for b in ('g','r'))
@@ -181,10 +182,15 @@ def verify_item(item):
             measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id',''),
                              'submitted_by':item.get('submitted_by',''),
                              'ra':float(item['ra']),'dec':float(item['dec'])})
-            status='review' if measured['stage1_candidate'] else 'rejected'
             failed_veto=[x['name'] for x in measured['stage1_criteria'][:3] if not x['pass']]
-            reason=('Stage 1 review candidate: score '+str(score)+f'/{10}; human decision required.' if status=='review' else
-                    ('Veto failed: '+', '.join(failed_veto) if not veto_pass else f'Stage 1 score below {SCORE_THRESHOLD}/10.'))
+            # Aucune mesure obtenue (reseau, timeout, 5xx) => retry : jamais un rejet.
+            if measured.get('measurement_failed'):
+                status='retry'
+                reason='Measurement unavailable, candidate re-queued: '+'; '.join(str(e) for e in (measured.get('ztf_errors') or []))[:300]
+            else:
+                status='review' if measured['stage1_candidate'] else 'rejected'
+                reason=('Stage 1 review candidate: score '+str(score)+'/10; human decision required.' if status=='review' else
+                        ('Veto failed: '+', '.join(failed_veto) if not veto_pass else f'Stage 1 score below {SCORE_THRESHOLD}/10.'))
             measured['stage1_reason']=reason
             ensure_contract(measured,'not provided by analysis')
             return {'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
@@ -198,11 +204,12 @@ def verify_item(item):
             break
     reason=f'IRSA/data retrieval error after one retry where applicable: {type(last_error).__name__}: {last_error}'
     measured=empty_measured(reason,{'error_type':type(last_error).__name__,'error':str(last_error),
+                                    'measurement_failed':True,
                                     'id':item.get('id',''),'submitted_by':item.get('submitted_by',''),
                                     'ra':item.get('ra',''),'dec':item.get('dec','')})
     return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-            'submitted_by':item.get('submitted_by',''),'status':'review',
-            'reason':reason,'measured_values':measured}
+            'submitted_by':item.get('submitted_by',''),'status':'retry',
+            'reason':'Measurement unavailable, candidate re-queued: '+reason,'measured_values':measured}
 
 
 def max_numeric(a,b):
@@ -306,9 +313,10 @@ def error_band_counts(results):
 def aborted_result(item):
     reason='ztf_throttled_abort'
     return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-            'submitted_by':item.get('submitted_by',''),'status':'review','reason':reason,
+            'submitted_by':item.get('submitted_by',''),'status':'retry','reason':reason,
             'measured_values':empty_measured('not started after ztf_throttled_abort',
                                              {'abort_guard':'not_started_after_ztf_throttled_abort',
+                                              'measurement_failed':True,
                                               'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
                                               'submitted_by':item.get('submitted_by','')})}
 
@@ -339,7 +347,7 @@ def main():
         raise RuntimeError('GATEWAY_URL and WORKER_SECRET are required when --batch is not supplied')
     completed_total=0;claimed_total=0;released_total=0;unfinished_total=0
     stop_reason='queue empty';guard_next=50;abort_guard=False
-    all_results=[];page_sizes=[];decisions={'accepted':0,'review':0,'rejected':0}
+    all_results=[];page_sizes=[];decisions={'accepted':0,'review':0,'rejected':0,'retry':0}
     failure_count=0;checked_count=0;checked_failures=0
     while True:
         if a.max_objects and claimed_total>=a.max_objects:
@@ -379,10 +387,11 @@ def main():
                     try:result=future.result()
                     except Exception as exc:
                         result={'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-                                'submitted_by':item.get('submitted_by',''),'status':'review',
-                                'reason':f'worker_exception: {type(exc).__name__}: {exc}',
+                                'submitted_by':item.get('submitted_by',''),'status':'retry',
+                                'reason':f'worker_exception, candidate re-queued: {type(exc).__name__}: {exc}',
                                 'measured_values':empty_measured(f'worker_exception: {type(exc).__name__}: {exc}',
-                                                                 {'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+                                                                 {'measurement_failed':True,
+                                                                  'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
                                                                   'submitted_by':item.get('submitted_by','')})}
                     page_results.append(result);all_results.append(result);completed_total+=1
                     if result['status'] in decisions:decisions[result['status']]+=1
@@ -401,7 +410,7 @@ def main():
         if abort_guard:
             stubs=[aborted_result(item) for item in leftovers]
             page_results.extend(stubs);all_results.extend(stubs)
-            for row in stubs:decisions['review']+=1
+            for row in stubs:decisions['retry']+=1
             stop_reason='abort guard';leftovers=[]
         # Persist decisions (catalogue.csv reste intact) and complete once for this claimed page.
         merge_outputs(page_results,a.decisions,a.catalogue)
@@ -442,7 +451,7 @@ def main():
     print(f'Time budget: {a.budget_minutes:g} min (workflow hard limit 300)')
     print('STOP reason: '+stop_reason)
     print(f'Completed: {completed_total}   Released back to queue: {released_total}   Claimed but unfinished: {unfinished_total}')
-    print(f"Decisions: accepted={decisions['accepted']} review={decisions['review']} rejected={decisions['rejected']}")
+    print(f"Decisions: accepted={decisions['accepted']} review={decisions['review']} rejected={decisions['rejected']} retry={decisions['retry']}")
     print(f'Failure rate: {rate:.1%} ({checked_failures}/{checked_count})  g:{bands["g"]} r:{bands["r"]}')
     return 0
 
