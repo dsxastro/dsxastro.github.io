@@ -99,3 +99,28 @@ mask. Astrometry: public Gaia catalogues. Literature cross-match: VSX.
 DSX is independent and unaffiliated with ZTF, Gaia, IRSA or VSX.
 
 Data licence: **CC BY 4.0**. Cite using `CITATION.cff`.
+
+---
+
+## Limits of this catalogue
+
+- **Magnitude window.** ZTF saturates above **G ≈ 14.5**; brighter dippers produce no usable data and
+  cannot enter the catalogue. Records cluster between magnitude 14 and 17. This is a selection effect,
+  not a claim that bright dippers do not exist.
+- **Cadence.** ZTF samples roughly every three days; events shorter than one day are excluded by design,
+  and dips falling inside observing gaps are invisible.
+- **Periodicity.** The veto means *no periodicity detected within the available baseline (~900 days)*.
+  A period longer than the baseline can pass. It is a statement about the data, not a proof of aperiodicity.
+- **Photometry only.** No spectra. A type is an interpretation of a light curve, never a spectral class.
+- **Single pipeline.** One reduction, one filter, one score. The internal quality score is **not calibrated
+  against a labelled sample**, so no false-positive rate is claimed; the 7/10 threshold is a working choice.
+- **Blending.** Survey pixels are ~1″ wide; in crowded fields two stars can share a light curve.
+
+## Privacy
+
+Collected: position, measurements, and — with the consent box on the form — the submitter's name and email.
+Published: the record, its measurements, the submitter's name only with consent, the type proposer, and the
+discoverer credited by a source catalogue for Tier 2 records.
+**Email addresses are never published** and stay in the private queue.
+To have a name removed or replaced, write to dsx.catalogue@gmail.com; handled within 30 days, without
+justification. The record stays, the name goes. Records are published under CC BY 4.0.

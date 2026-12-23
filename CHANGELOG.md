@@ -3,6 +3,19 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.5 — 2026-12-23
+Corrections issues de l'audit des risques.
+
+**Code (`Code.gs`)**
+- `classerDSX` est **strict** : un type hors liste est refusé avec la liste des six valeurs (avant, il était accepté et le record devenait invisible dans tous les groupes du catalogue). Les majuscules, tirets et espaces sont normalisés : `vy-scl low STATE` → `VY Scl low state`.
+- **`accepterMalgreDoublon(seq, raison)`** : soupape pour les amas denses, où deux étoiles distinctes peuvent être à moins de 10″. La raison est **obligatoire** et reste écrite dans la file, le journal et le catalogue (`duplicate_override`). Sans raison, rien n'est écrit.
+- **`verifierJeton()`** : lit la date d'expiration du jeton GitHub et alerte à moins de 60 jours. Un jeton expiré coupe le pipeline **en silence** — c'était la panne la plus dangereuse du système.
+
+**Site**
+- Section **Limits of this catalogue** : fenêtre de magnitude (G 14–17, saturation à 14,5), cadence, période supérieure à la baseline, photométrie seule, score non calibré, blending.
+- Formulation exacte du veto : *no periodicity detected within the available baseline (~900 days)*.
+- Section **Privacy and personal data** : ce qui est collecté, ce qui est publié, les adresses email **jamais** publiées, retrait d'un nom sur simple demande en 30 jours.
+
 ## v1.4 — archivée et citables — 2026-12-23
 - **Zenodo DOI version** : `10.5281/zenodo.25583473` · **DOI concept (toutes versions)** : `10.5281/zenodo.25583472`.
 - Enregistrée auprès de DataCite par Zenodo (CERN). Licence CC BY 4.0. Créateur : Mokri, Abdeljalil.

@@ -156,7 +156,7 @@ summary{cursor:pointer;font-weight:600}
 <div class="veto">
 <div><b>Depth ≥ 0.50 mag</b>Shallow variability is excluded. The catalogue is about deep fading, the kind that needs dust or gas, not rotation or pulsation.</div>
 <div><b>Duration &gt; 1 day</b>Short drops are dominated by instrumental artefacts and stellar flares. A multi-day fade is a structural event.</div>
-<div><b>Non-periodic</b>Both survey bands must reject a periodic model. This is what excludes the 50 000+ eclipsing binaries: a repeating eclipse is not an occultation event.</div>
+<div><b>Non-periodic</b>Both survey bands must reject a periodic model. This is what excludes the 50 000+ eclipsing binaries: a repeating eclipse is not an occultation event.<br><span class="small">Precisely: <em>no periodicity detected within the available baseline (about 900 days)</em>. An object whose period is longer than that baseline can still pass this veto. It is a statement about the data, not a proof of aperiodicity.</span></div>
 </div>
 </section>
 
@@ -255,6 +255,40 @@ summary{cursor:pointer;font-weight:600}
 <p class="small" style="margin-top:16px">That last line is the important one: <strong>the published site has no write access to the data.</strong> A record reaches <code>catalogue.csv</code> only through a human decision taken in the portal, which is the only reason an automated score can never publish an object.</p>
 </section>
 
+
+<section class="card" id="limits">
+<h2>Limits of this catalogue</h2>
+<p>Every catalogue has a window through which it looks. These are ours, written out so that nobody has to discover them the hard way.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>Limit</th><th>What it means in practice</th></tr></thead>
+<tbody>
+<tr><td><b>Magnitude window</b></td><td>The filter works on ZTF photometry, which saturates above <b>G ≈ 14.5</b>. Brighter dippers — the classic UX Ori and RR Tau type objects, at magnitude 11–13 — produce <b>no usable data and cannot enter this catalogue</b>. Records cluster between magnitude 14 and 17. This is a selection effect, not a statement that bright dippers do not exist.</td></tr>
+<tr><td><b>Cadence</b></td><td>ZTF samples roughly every three days. Events shorter than one day are excluded by design (veto 2), and a dip that falls entirely inside an observing gap cannot be seen at all.</td></tr>
+<tr><td><b>Periodicity</b></td><td>The veto says <em>no periodicity detected within the available baseline</em> (~900 days). A binary whose period exceeds that baseline will pass. Nothing here proves an object is aperiodic; it says the data do not show a period.</td></tr>
+<tr><td><b>Photometry only</b></td><td>No spectrum is taken. A type is an interpretation of a light curve, never a spectral classification. The only record that claims more than photometry is the one carrying the <span class="bdg verified">Verified</span> badge.</td></tr>
+<tr><td><b>Single pipeline</b></td><td>One reduction, one filter, one score. The internal quality score has <b>not been calibrated against a labelled sample</b>, so no false-positive rate is claimed. The threshold of 7/10 is a working choice, not a measurement.</td></tr>
+<tr><td><b>Blending</b></td><td>Survey pixels are about one arcsecond wide. In crowded fields two stars can share a light curve, and the dip may belong to the neighbour.</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:14px">Read the catalogue as <strong>a magnitude-limited, photometric, single-pass survey of aperiodic deep fading in the 14–17 mag window</strong> — never as a complete census of occulting stars.</p>
+</section>
+
+
+<section class="card" id="privacy">
+<h2>Privacy and personal data</h2>
+<p>A catalogue that names people has to say what it does with their data. This is that statement.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>Data</th><th>Collected</th><th>Published</th></tr></thead>
+<tbody>
+<tr><td>Position, measurements, dates</td><td>Yes</td><td>Yes — <code>catalogue.csv</code>, CC BY 4.0</td></tr>
+<tr><td>Name of the person who submitted a position</td><td>Yes, with consent (a consent box on the form)</td><td>Yes, as <em>Submitted by</em>, only when consent was given</td></tr>
+<tr><td>Name of the person who proposed a type</td><td>Yes</td><td>Yes, as <em>Type proposed by</em></td></tr>
+<tr><td>Name of the person credited in a source catalogue</td><td>From the published source</td><td>Yes, as the discoverer of a Tier 2 record</td></tr>
+<tr><td><b>Email address</b></td><td>Yes, to send a single notification</td><td><b>Never.</b> It stays in the private submission queue and appears nowhere in the catalogue or on this site.</td></tr>
+</tbody></table>
+<p style="margin-top:14px"><strong>Removal.</strong> Anyone can ask to have their name removed or replaced, with no justification required: write to <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a>. The record stays — the science is not deleted — but the name is replaced. Requests are handled within 30 days.</p>
+<p class="small">Data are not sold, not shared, and not used for anything except building this catalogue and notifying the person who submitted a candidate. Records themselves are published under CC BY 4.0, which requires attribution when re-used.</p>
+</section>
+
 <section class="card" id="credit">
 <h2>Who is credited</h2>
 <p>Credit follows one rule: <strong>the catalogue never credits itself with a discovery, and never credits a catalogue with a discovery either.</strong></p>
@@ -301,7 +335,7 @@ summary{cursor:pointer;font-weight:600}
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
 <div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
-<div>DOI <a href="https://doi.org/10.5281/zenodo.25583472">10.5281/zenodo.25583472</a> · version v1.4 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
+<div>DOI <a href="https://doi.org/10.5281/zenodo.25583472">10.5281/zenodo.25583472</a> · version v1.4 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./method.html#privacy">privacy</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 </div></footer>
 <script>
