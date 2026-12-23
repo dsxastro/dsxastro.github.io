@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Batch runner for DISCO queue claims. Never writes respondent emails.
+
 Input JSON: {"items":[{"seq","id","ra","dec","submitted_by","gaia_source_id", ...}]}
-Outputs decisions.csv (upsert by seq), accepted-only catalogue.csv, results.json.
+Outputs decisions.csv (upsert by seq) and results.json.
+catalogue.csv is READ ONLY: only Apps Script publishes an accepted record.
+
 Limits: 500 objects per invocation, 10 concurrent objects, one retry per
 object for HTTP 503/timeouts. The worker/lease owner is managed by Apps Script.
 """
@@ -19,6 +22,67 @@ RETRY_DELAY_SECONDS=2
 PAGE_RESERVE_S=600
 PROCESS_CHUNK_MAX=6
 GUARD_FAILURE_RATE=0.20
+SCORE_THRESHOLD=7
+
+# Clés garanties présentes dans measured_values (contrat figé portail/Sheet).
+CONTRACT_BANDS=('band_points','band_depth','band_duration','band_fap','band_median_err','band_saturated')
+CONTRACT_SCALARS=('baseline_days','median_mag','dip_depth','dip_duration','ra','dec','id','submitted_by')
+CONTRACT_SCORE=('stage1_criteria','stage1_score','stage1_max_score','stage1_veto_pass','stage1_candidate','stage1_reason')
+
+
+def not_evaluable(reason):
+    return 'not_evaluable — '+str(reason)
+
+
+def as_number(value):
+    """Coerce str/int/float to a finite float, or None. Empty string and text are None."""
+    if value is None or isinstance(value,bool):
+        return None
+    try:
+        x=float(value)
+    except (TypeError,ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
+def sanitize_value(value,reason):
+    """Aucune valeur nulle ou vide ne sort du script : elle devient 'not_evaluable — raison'."""
+    if value is None:
+        return not_evaluable(reason)
+    if isinstance(value,dict):
+        if not value:
+            return not_evaluable(reason)
+        return {k:sanitize_value(v,reason) for k,v in value.items()}
+    if isinstance(value,(list,tuple)):
+        return [sanitize_value(v,reason) for v in value]
+    if isinstance(value,float) and not math.isfinite(value):
+        return not_evaluable(reason)
+    if isinstance(value,str) and not value.strip():
+        return not_evaluable(reason)
+    return value
+
+
+def ensure_contract(measured,reason):
+    """Complète measured_values pour qu'aucune clé du contrat ne soit absente."""
+    for key in CONTRACT_BANDS+CONTRACT_SCALARS+CONTRACT_SCORE:
+        if key not in measured:
+            measured[key]=not_evaluable(reason)
+    return measured
+
+
+def empty_measured(reason,extra=None):
+    """measured_values complet pour un candidat non mesurable (erreur réseau, abort…)."""
+    measured={key:not_evaluable(reason) for key in CONTRACT_BANDS+CONTRACT_SCALARS}
+    measured['stage1_criteria']=[]
+    measured['stage1_score']=0
+    measured['stage1_max_score']=10
+    measured['stage1_veto_pass']=False
+    measured['stage1_candidate']=False
+    measured['stage1_reason']=reason
+    if extra:
+        measured.update(extra)
+    return measured
+
 
 def read_csv(path, expected=None):
     p=Path(path)
@@ -28,6 +92,7 @@ def read_csv(path, expected=None):
         if expected and reader.fieldnames!=expected: raise ValueError(f'{p} header must be {expected}')
         return list(reader)
 
+
 def write_csv_atomic(path, header, rows):
     p=Path(path); tmp=p.with_suffix(p.suffix+'.tmp')
     with tmp.open('w',newline='',encoding='utf-8') as f:
@@ -35,10 +100,12 @@ def write_csv_atomic(path, header, rows):
         writer.writeheader(); writer.writerows(rows)
     os.replace(tmp,p)
 
+
 def is_transient(exc):
     if isinstance(exc,HTTPError): return exc.code==503 or exc.code==504
     if isinstance(exc,URLError): return isinstance(exc.reason,(TimeoutError,socket.timeout)) or 'timed out' in str(exc.reason).lower()
     return isinstance(exc,(TimeoutError,socket.timeout)) or 'timed out' in str(exc).lower()
+
 
 def reason_from_result(r):
     failures=[]
@@ -49,6 +116,7 @@ def reason_from_result(r):
     if r.get('criterion_5_repeated') is False: failures.append(f"criterion 5: insufficient repeats (g={r.get('g_episodes')}, r={r.get('r_episodes')})")
     if not failures and r.get('reason'): failures.append(str(r['reason']))
     return '; '.join(failures) if failures else ('All five criteria passed' if r.get('status')=='accepted' else 'One or more criteria could not be evaluated')
+
 
 STAGE1_CRITERIA = [
     {'id':1,'name':'Dip depth (VETO)','threshold':'maximum dip depth >= 0.50 mag'},
@@ -63,40 +131,45 @@ STAGE1_CRITERIA = [
     {'id':10,'name':'Period-search coverage','threshold':'at least 20 valid points in both g and r'},
 ]
 
+
 def stage1_score(analysis):
     m={k:v for k,v in analysis.items() if k not in ('status','reason','ra','dec')}
     depths=m.get('band_depth') or {}; durations=m.get('band_duration') or {}; faps=m.get('band_fap') or {}
     points=m.get('band_points') or {}; errors=m.get('band_median_err') or {}; saturated=m.get('band_saturated') or {}
-    def num(v):
-        try:
-            x=float(v);return x if math.isfinite(x) else None
-        except (TypeError,ValueError):return None
-    max_depth=max([x for x in (num(v) for v in depths.values()) if x is not None],default=None)
-    max_duration=max([x for x in (num(v) for v in durations.values()) if x is not None],default=None)
+    max_depth=max([x for x in (as_number(v) for v in depths.values()) if x is not None],default=None)
+    max_duration=max([x for x in (as_number(v) for v in durations.values()) if x is not None],default=None)
     d1=max_depth is not None and max_depth>=0.50
     d2=max_duration is not None and max_duration>1.0
-    fap_values=[num(faps.get(b)) for b in ('g','r')]
+    fap_values=[as_number(faps.get(b)) for b in ('g','r')]
     d3=all(x is not None and x>=0.01 for x in fap_values)
-    episodes={b:num(m.get(b+'_episodes')) or 0 for b in ('g','r')}
-    pcounts={b:num(points.get(b)) or 0 for b in ('g','r')}
+    episodes={b:(as_number(m.get(b+'_episodes')) or 0) for b in ('g','r')}
+    pcounts={b:(as_number(points.get(b)) or 0) for b in ('g','r')}
     d4=sum(episodes.values())>=2 and all(episodes[b]>=1 for b in ('g','r'))
     d5=all(pcounts[b]>=10 for b in ('g','r'))
     color_pairs=m.get('color_details') or []
-    d6=any(bool(pair.get('pass')) and num(pair.get('difference_mag')) is not None and num(pair.get('difference_mag'))<=0.10 for pair in color_pairs)
-    err_values=[num(errors.get(b)) for b in ('g','r')]
+    d6=any(bool(pair.get('pass')) and as_number(pair.get('difference_mag')) is not None and as_number(pair.get('difference_mag'))<=0.10 for pair in color_pairs)
+    err_values=[as_number(errors.get(b)) for b in ('g','r')]
     d7=all(x is not None and x<=0.10 for x in err_values)
     d8=all(not bool(saturated.get(b,False)) for b in ('g','r'))
-    d9=m.get('source')=='ztf' and not bool(m.get('ztf_errors'))
+    # d9 : une source absente vaut 'ztf' — le seul chemin de données de ce script.
+    d9=(str(m.get('source') or 'ztf')=='ztf') and not bool(m.get('ztf_errors'))
     d10=all(pcounts[b]>=20 for b in ('g','r'))
     passed=[d1,d2,d3,d4,d5,d6,d7,d8,d9,d10]
     entries=[]
     values=[max_depth,max_duration,{'g':faps.get('g'),'r':faps.get('r')},episodes,points,color_pairs,errors,saturated,m.get('ztf_errors'),points]
     for spec,ok,value in zip(STAGE1_CRITERIA,passed,values):
-        entries.append({'id':spec['id'],'name':spec['name'],'pass':bool(ok),'measured':value,'threshold':spec['threshold']})
+        entries.append({'id':spec['id'],'name':spec['name'],'pass':bool(ok),
+                        'measured':sanitize_value(value,spec['name']+' not measured'),
+                        'threshold':spec['threshold']})
     veto_pass=all(passed[i] for i in (0,1,2))
     score=sum(passed)
-    m.update({'stage1_criteria':entries,'stage1_score':score,'stage1_max_score':10,'stage1_veto_pass':veto_pass,'stage1_candidate':bool(veto_pass and score>=8)})
+    candidate=bool(veto_pass and score>=SCORE_THRESHOLD)
+    m.update({'stage1_criteria':entries,'stage1_score':score,'stage1_max_score':10,
+              'stage1_veto_pass':veto_pass,'stage1_candidate':candidate})
+    if max_depth is not None: m.setdefault('dip_depth',round(max_depth,4))
+    if max_duration is not None: m.setdefault('dip_duration',round(max_duration,4))
     return m,score,veto_pass
+
 
 def verify_item(item):
     seq=str(item['seq'])
@@ -105,51 +178,65 @@ def verify_item(item):
         try:
             analysis=verdict(float(item['ra']),float(item['dec']))
             measured,score,veto_pass=stage1_score(analysis)
-            measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id',''),'submitted_by':item.get('submitted_by',''),'ra':float(item['ra']),'dec':float(item['dec'])})
+            measured.update({'gaia_source_id':item.get('gaia_source_id',''),'id':item.get('id',''),
+                             'submitted_by':item.get('submitted_by',''),
+                             'ra':float(item['ra']),'dec':float(item['dec'])})
             status='review' if measured['stage1_candidate'] else 'rejected'
             failed_veto=[x['name'] for x in measured['stage1_criteria'][:3] if not x['pass']]
-            reason=('Stage 1 review candidate: score '+str(score)+'/10; human decision required.' if status=='review' else
-                    ('Veto failed: '+', '.join(failed_veto) if not veto_pass else 'Stage 1 score below 8/10.'))
+            reason=('Stage 1 review candidate: score '+str(score)+f'/{10}; human decision required.' if status=='review' else
+                    ('Veto failed: '+', '.join(failed_veto) if not veto_pass else f'Stage 1 score below {SCORE_THRESHOLD}/10.'))
             measured['stage1_reason']=reason
+            ensure_contract(measured,'not provided by analysis')
             return {'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
                     'submitted_by':item.get('submitted_by',''),'status':status,
-                    'reason':reason,'measured_values':measured,'catalogue_row':None}
+                    'reason':reason,'measured_values':measured}
         except Exception as exc:
             last_error=exc
             if attempt==0 and is_transient(exc):
                 time.sleep(RETRY_DELAY_SECONDS)
                 continue
             break
+    reason=f'IRSA/data retrieval error after one retry where applicable: {type(last_error).__name__}: {last_error}'
+    measured=empty_measured(reason,{'error_type':type(last_error).__name__,'error':str(last_error),
+                                    'id':item.get('id',''),'submitted_by':item.get('submitted_by',''),
+                                    'ra':item.get('ra',''),'dec':item.get('dec','')})
     return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
             'submitted_by':item.get('submitted_by',''),'status':'review',
-            'reason':f'IRSA/data retrieval error after one retry where applicable: {type(last_error).__name__}: {last_error}',
-            'measured_values':{'error_type':type(last_error).__name__,'error':str(last_error)},'catalogue_row':None}
+            'reason':reason,'measured_values':measured}
+
 
 def max_numeric(a,b):
     vals=[]
     for x in (a,b):
-        try:
-            if x not in (None,'') and math.isfinite(float(x)): vals.append(float(x))
-        except (ValueError,TypeError): pass
+        num=as_number(x)
+        if num is not None: vals.append(num)
     return max(vals) if vals else ''
+
 
 def angular_sep_arcsec(ra1,dec1,ra2,dec2):
     rad=math.pi/180; d1,d2=dec1*rad,dec2*rad; dra=(ra1-ra2)*rad
     h=math.sin((d2-d1)/2)**2+math.cos(d1)*math.cos(d2)*math.sin(dra/2)**2
     return 2*math.asin(math.sqrt(min(1,max(0,h))))*206264.806247
 
-def merge_outputs(results,catalogue_path,decisions_path):
+
+def merge_outputs(results,decisions_path,catalogue_path='catalogue.csv'):
+    """Annote les résultats avec catalogue.csv (LECTURE SEULE) et écrit decisions.csv.
+
+    catalogue.csv n'est JAMAIS écrit ici : seul Apps Script publie un record accepted.
+    """
     catalogue=read_csv(catalogue_path,CATALOGUE_HEADER)
     decisions=read_csv(decisions_path,DECISION_HEADER)
     decision_by_seq={str(r['seq']):r for r in decisions}
     cat_by_seq={str(r['seq']):r for r in catalogue}
-    accepted=[r for r in results if r['status']=='accepted']
-    for result in accepted:
+    for result in results:
+        if result['status']!='accepted':
+            continue
         seq=str(result['seq'])
         same_seq=cat_by_seq.get(seq)
         if same_seq:
             if same_seq.get('ra') and same_seq.get('dec') and angular_sep_arcsec(float(result['ra']),float(result['dec']),float(same_seq['ra']),float(same_seq['dec']))>3.0:
-                result['status']='review'; result['reason']+='; record-number collision with a different catalogue position; manual investigation required'
+                result['status']='review'
+                result['reason']+='; record-number collision with a different catalogue position; manual investigation required'
             else:
                 result['measured_values']['catalogue_record_number']=seq
                 result['measured_values']['id']=same_seq.get('id','')
@@ -160,14 +247,11 @@ def merge_outputs(results,catalogue_path,decisions_path):
             result['reason'] += f"; positional duplicate within 3 arcsec of {duplicate.get('seq')} ({duplicate.get('id')}); no duplicate catalogue row added"
             result['measured_values']['catalogue_record_number']=duplicate.get('seq','')
             result['measured_values']['id']=duplicate.get('id','')
-        elif seq not in cat_by_seq:
-            row=result.get('catalogue_row')
-            if row: catalogue.append(row);cat_by_seq[seq]=row
     for result in results:
         decision_by_seq[str(result['seq'])]={'seq':str(result['seq']),'status':result['status'],
             'reason':result['reason'],'measured_values':json.dumps(result['measured_values'],sort_keys=True,separators=(',',':'))}
-    write_csv_atomic(catalogue_path,CATALOGUE_HEADER,catalogue)
     write_csv_atomic(decisions_path,DECISION_HEADER,list(decision_by_seq.values()))
+
 
 def write_decisions_only(results,decisions_path):
     decisions=read_csv(decisions_path,DECISION_HEADER)
@@ -176,6 +260,7 @@ def write_decisions_only(results,decisions_path):
         decision_by_seq[str(result['seq'])]={'seq':str(result['seq']),'status':result['status'],
             'reason':result['reason'],'measured_values':json.dumps(result['measured_values'],sort_keys=True,separators=(',',':'))}
     write_csv_atomic(decisions_path,DECISION_HEADER,list(decision_by_seq.values()))
+
 
 def gateway_post(url,body,timeout=30):
     data=json.dumps(body).encode('utf-8')
@@ -193,27 +278,40 @@ def gateway_post(url,body,timeout=30):
         payload={'ok':False,'error':'Gateway returned non-JSON response','body':text}
     return status,payload,text
 
+
 def result_failure(result):
+    """Échec de mesure réel. Les compteurs de bande peuvent être du texte : on les convertit."""
     measured=result.get('measured_values') or {}
     points=measured.get('ztf_points') or measured.get('band_points') or {}
-    no_usable_ztf=(points.get('g',0)==0 and points.get('r',0)==0 and bool(measured.get('ztf_errors')))
+    g=as_number(points.get('g'))
+    r=as_number(points.get('r'))
+    no_usable_ztf=((g is None or g<=0) and (r is None or r<=0) and bool(measured.get('ztf_errors')))
     varchive_unreachable=(measured.get('source')=='varchive' and measured.get('source_reason')=='varchive_unreachable')
     return no_usable_ztf or varchive_unreachable
+
 
 def error_band_counts(results):
     counts={'g':0,'r':0}
     for result in results:
         errors=(result.get('measured_values') or {}).get('ztf_errors') or []
+        if isinstance(errors,str):
+            errors=[errors]
         for error in errors:
             text=str(error).lower()
             if text.startswith('g:'):counts['g']+=1
             elif text.startswith('r:'):counts['r']+=1
     return counts
 
+
 def aborted_result(item):
+    reason='ztf_throttled_abort'
     return {'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-            'submitted_by':item.get('submitted_by',''),'status':'review','reason':'ztf_throttled_abort',
-            'measured_values':{'abort_guard':'not_started_after_ztf_throttled_abort'}}
+            'submitted_by':item.get('submitted_by',''),'status':'review','reason':reason,
+            'measured_values':empty_measured('not started after ztf_throttled_abort',
+                                             {'abort_guard':'not_started_after_ztf_throttled_abort',
+                                              'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+                                              'submitted_by':item.get('submitted_by','')})}
+
 
 def main():
     p=argparse.ArgumentParser()
@@ -281,8 +379,11 @@ def main():
                     try:result=future.result()
                     except Exception as exc:
                         result={'seq':str(item.get('seq','')),'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-                                'submitted_by':item.get('submitted_by',''),'status':'review','reason':f'worker_exception: {type(exc).__name__}: {exc}',
-                                'measured_values':{'error_type':type(exc).__name__,'error':str(exc)}}
+                                'submitted_by':item.get('submitted_by',''),'status':'review',
+                                'reason':f'worker_exception: {type(exc).__name__}: {exc}',
+                                'measured_values':empty_measured(f'worker_exception: {type(exc).__name__}: {exc}',
+                                                                 {'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
+                                                                  'submitted_by':item.get('submitted_by','')})}
                     page_results.append(result);all_results.append(result);completed_total+=1
                     if result['status'] in decisions:decisions[result['status']]+=1
                     if result_failure(result):failure_count+=1
@@ -294,7 +395,6 @@ def main():
                         if rate>GUARD_FAILURE_RATE:
                             abort_guard=True;abort_this_page=True
                         guard_next+=50
-                # If this exact boundary triggered, the active chunk is fully joined before stopping submissions.
             if abort_this_page:
                 leftovers.extend(page[cursor:])
                 break
@@ -303,14 +403,14 @@ def main():
             page_results.extend(stubs);all_results.extend(stubs)
             for row in stubs:decisions['review']+=1
             stop_reason='abort guard';leftovers=[]
-        # Persist decisions/catalogue and complete once for this claimed page.
-        merge_outputs(page_results,a.catalogue,a.decisions)
+        # Persist decisions (catalogue.csv reste intact) and complete once for this claimed page.
+        merge_outputs(page_results,a.decisions,a.catalogue)
         if local_items is None:
             completion=[{k:r.get(k) for k in ('seq','status','reason','measured_values')} for r in page_results]
             status,out,raw=gateway_post(gateway,{'action':'complete','secret':secret,'owner':'github-actions','results':completion})
             if status<200 or status>=300 or not out.get('ok'):
                 print(f'Complete failed: HTTP {status}; full response body: {raw}')
-                p.error(json.dumps(out,ensure_ascii=False))
+                raise SystemExit(1)
             completed_seqs=set(str(x) for x in out.get('completed',[]))
             unfinished_total+=max(0,len(completion)-len(completed_seqs))
             if leftovers:
@@ -345,4 +445,6 @@ def main():
     print(f"Decisions: accepted={decisions['accepted']} review={decisions['review']} rejected={decisions['rejected']}")
     print(f'Failure rate: {rate:.1%} ({checked_failures}/{checked_count})  g:{bands["g"]} r:{bands["r"]}')
     return 0
+
+
 if __name__=='__main__': main()
