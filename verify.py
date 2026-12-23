@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Canonical DISCO ZTF verifier, Python 3.10+ (numpy required).
+
 Criteria/thresholds: dip threshold max(0.50 mag, 4 * max(1.4826*MAD, 0.02 mag));
 >1 day; g/r dip-amplitude agreement <=0.10 mag; periodicity FAP <0.01; >=2 events
 overall and >=1 per band. Insufficient required data yields review, not rejection.
@@ -24,8 +25,16 @@ Defect log, all evidenced by committed runs:
      the not-a-time-column body are now both explicit RuntimeErrors; a header-only
      body leaves ztf_points at 0/0 which the batch guard treats as no measurement.
                                                                      [fixed]
+  D7 GitHub Actions runners could not open a TCP session to irsa.ipac.caltech.edu
+     at all (run 11:27Z: 'URLError: <urlopen error [Errno 110] Connection timed
+     out>' on g and r, 4 x ~130 s). A connection-level failure is now detected
+     explicitly, the request is replayed through the Apps Script gateway
+     (ZTF_PROXY_URL + WORKER_SECRET), and if no route works the candidate is
+     flagged measurement_failed instead of being scored.           [fixed]
+  D8 POS was urlencoded with '+', which some CGI backends read literally. Spaces
+     are now %20 (quote_via=quote).                                [fixed]
 """
-import argparse, csv, io, logging, math, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, csv, io, json, logging, math, os, socket, threading, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 
 URL='https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves'
@@ -41,6 +50,8 @@ ZTF_REQUEST_SEMAPHORE=threading.BoundedSemaphore(ZTF_MAX_CONCURRENT)
 ZTF_TIMEOUT_S=150
 # Space out the single retry so a congested backend is not hit again immediately.
 ZTF_RETRY_PAUSE_S=5.0
+# The gateway proxy answers from Google egress; IRSA does not filter it.
+ZTF_PROXY_TIMEOUT_S=180
 MIN_DURATION=1.; MIN_EVENT_POINTS=2
 COLOR_TOLERANCE=.1; COLOR_WINDOW=1.; LS_MAX_POINTS=800; LS_MAX_FREQ=2400; FAP_LIMIT=.01
 PERIOD_MIN_DAYS=0.05
@@ -49,6 +60,27 @@ PERIOD_MAX_DAYS=500.0
 # Columns ZTF may use for the time axis. 'hmjd' is ASAS-SN, 'hjd'/'mjd' are ZTF.
 TIME_COLUMNS=('hmjd','hjd','mjd','jd')
 USER_AGENT='DISCO-DSX public-data batch verifier'
+NETWORK_ERROR_MARKERS=('timed out','timeout','connection refused','connection reset','connection aborted',
+                       'network is unreachable','no route to host','temporary failure in name resolution',
+                       'name or service not known','errno 110','errno 101','errno 104','errno 111',
+                       'errno -2','errno -3','remote end closed connection','ssl')
+
+class NetworkUnavailable(RuntimeError):
+    """Aucune route réseau n'a permis d'obtenir la courbe : ce n'est PAS une mesure."""
+
+
+def is_network_error(exc):
+    if isinstance(exc,(TimeoutError,socket.timeout,ConnectionError,socket.gaierror)):return True
+    if isinstance(exc,urllib.error.URLError) and isinstance(getattr(exc,'reason',None),(TimeoutError,socket.timeout,ConnectionError,socket.gaierror,OSError)):return True
+    text=str(exc).lower()
+    return any(marker in text for marker in NETWORK_ERROR_MARKERS)
+
+
+def is_measurement_failure(result):
+    """Vrai uniquement si aucune photométrie n'a pu être obtenue (réseau, timeout, 5xx)."""
+    measured=(result or {}).get('measured_values') or result or {}
+    return bool(measured.get('measurement_failed'))
+
 
 def median(values):return float(np.median(np.asarray(values,dtype=float))) if len(values) else float('nan')
 
@@ -157,21 +189,61 @@ def analyze_band(rows,max_gap_days,source):
         'longest_candidate_run_days':longest[-1][0]-longest[0][0] if longest else 0.,
         'max_duration_days':max((e['duration_days'] for e in events),default=0.)}
 
-def _fetch_ztf(ra,dec,band):
-    # Request unmasked records so saturation is determined from flags, never magnitude.
+
+def ztf_url(ra,dec,band):
+    """D8 : les espaces deviennent %20, jamais '+'."""
     params={'POS':f'CIRCLE {ra} {dec} 0.0008','BANDNAME':band,'FORMAT':'CSV','BAD_CATFLAGS_MASK':'32768'}
-    req=urllib.request.Request(URL+'?'+urllib.parse.urlencode(params),headers={'User-Agent':USER_AGENT})
-    text=None
+    return URL+'?'+urllib.parse.urlencode(params,quote_via=urllib.parse.quote)
+
+
+def _fetch_direct(url):
+    req=urllib.request.Request(url,headers={'User-Agent':USER_AGENT})
+    with ZTF_REQUEST_SEMAPHORE:
+        with urllib.request.urlopen(req,timeout=ZTF_TIMEOUT_S) as response:
+            return response.read().decode('utf-8','replace')
+
+
+def _fetch_proxy(url):
+    """Rejoue la requête via la passerelle Apps Script (sortie Google). None si non configurée."""
+    base=os.environ.get('ZTF_PROXY_URL','').strip()
+    secret=os.environ.get('WORKER_SECRET','').strip()
+    if not base or not secret:return None
+    payload=json.dumps({'action':'ztf','secret':secret,'url':url}).encode('utf-8')
+    req=urllib.request.Request(base,data=payload,headers={'Content-Type':'application/json'},method='POST')
+    try:
+        with urllib.request.urlopen(req,timeout=ZTF_PROXY_TIMEOUT_S) as response:
+            body=json.loads(response.read().decode('utf-8','replace') or '{}')
+    except Exception as exc:
+        raise RuntimeError(f'ztf_proxy_unreachable: {type(exc).__name__}: {exc}') from exc
+    if not body.get('ok'):
+        raise RuntimeError('ztf_proxy_error: '+str(body.get('error','unknown'))[:300])
+    return body.get('csv','') or ''
+
+
+def fetch_ztf_text(ra,dec,band):
+    """Texte CSV ZTF : direct d'abord, passerelle si le réseau refuse, sinon NetworkUnavailable."""
+    url=ztf_url(ra,dec,band)
+    last=None
     for attempt in range(2):
-        if attempt:
-            time.sleep(ZTF_RETRY_PAUSE_S)
+        if attempt:time.sleep(ZTF_RETRY_PAUSE_S)
         try:
-            with ZTF_REQUEST_SEMAPHORE:
-                with urllib.request.urlopen(req,timeout=ZTF_TIMEOUT_S) as response:
-                    text=response.read().decode('utf-8','replace')
-            break
-        except (TimeoutError,urllib.error.URLError):
+            return _fetch_direct(url)
+        except Exception as exc:
+            last=exc
+            if is_network_error(exc):
+                break                      # inutile d'insister en direct : on bascule
             if attempt==1:raise
+    try:
+        proxied=_fetch_proxy(url)
+    except Exception as exc:
+        raise NetworkUnavailable(f'ztf_unreachable: direct={type(last).__name__ if last else "n/a"}: {last}; proxy={type(exc).__name__}: {exc}') from exc
+    if proxied is not None:
+        return proxied
+    raise NetworkUnavailable(f'ztf_unreachable_no_proxy: {type(last).__name__ if last else "n/a"}: {last}')
+
+
+def parse_ztf_text(text):
+    """Découpe le corps CSV ZTF en (rows, saturated). Lève RuntimeError si illisible."""
     if text is None:
         raise RuntimeError('ztf_empty_body: no response payload')
     raw_lines=text.splitlines()
@@ -209,6 +281,11 @@ def _fetch_ztf(ra,dec,band):
             out.append((t,mag,err if err is not None else float('nan')))
     return sorted(out,key=lambda x:x[0]),sat
 
+
+def _fetch_ztf(ra,dec,band):
+    return parse_ztf_text(fetch_ztf_text(ra,dec,band))
+
+
 def _designation(ra,dec):
     total=ra/15*3600; hh=int(total//3600); mm=int((total-hh*3600)//60); ss=round(total-hh*3600-mm*60,1)
     if ss>=60.:ss=0.;mm+=1
@@ -236,6 +313,19 @@ def _integer_field(value):
     try:return max(0,int(float(value)))
     except (TypeError,ValueError,OverflowError):return 0
 
+
+def _early_block(ztf_errors,ztf,ztf_saturated,measurement_failed=None):
+    """D4/D7 : tout retour transporte de quoi diagnostiquer ET de quoi décider d'un retry."""
+    block={'ztf_errors':ztf_errors,
+           'ztf_points':{'g':len(ztf['g']),'r':len(ztf['r'])},
+           'ztf_saturated':ztf_saturated}
+    if measurement_failed is None:
+        usable=any(len(ztf[b])>=MIN_POINTS and not ztf_saturated.get(b,False) for b in ('g','r'))
+        measurement_failed=bool(ztf_errors) and not usable
+    block['measurement_failed']=bool(measurement_failed)
+    return block
+
+
 # Criterion 2 can reject only when contemporaneous events can be compared; no
 # contemporaneous cross-band pair is explicitly not_evaluable_band_overlap and
 # MUST NOT block acceptance.
@@ -243,7 +333,7 @@ def verdict(ra,dec,object_name=''):
     if not math.isfinite(ra) or not math.isfinite(dec) or not 0<=ra<360 or not -90<=dec<=90:
         return {'status':'rejected','reason':'Invalid coordinates','ra':ra,'dec':dec,'source':'ztf',
                 'source_reason':'ztf_insufficient_points','ztf_errors':[],'ztf_points':{'g':0,'r':0},
-                'ztf_saturated':{'g':False,'r':False}}
+                'ztf_saturated':{'g':False,'r':False},'measurement_failed':False}
     ztf={};satflags=0;ztf_errors=[]
     for band in ('g','r'):
         try:
@@ -254,9 +344,9 @@ def verdict(ra,dec,object_name=''):
     ztf_usable={b:(not ztf_saturated[b] and len(ztf[b])>=MIN_POINTS and math.isfinite(band_median_error(ztf[b])) and band_median_error(ztf[b])<=ZTF_MAX_MEDIAN_ERR_MAG) for b in ('g','r')}
     ztf_discard={b:('saturated' if ztf_saturated[b] else ('ztf_insufficient_points' if len(ztf[b])<MIN_POINTS else ('band_discarded_precision' if not math.isfinite(band_median_error(ztf[b])) or band_median_error(ztf[b])>ZTF_MAX_MEDIAN_ERR_MAG else ''))) for b in ('g','r')}
     ztf_ok=any(ztf_usable.values())
-    # D4: every return path carries these so the batch guard can classify the object
+    # D4/D7: every return path carries these so the batch guard can classify the object
     # and decisions.csv stays diagnosable without re-running anything.
-    early={'ztf_errors':ztf_errors,'ztf_points':{'g':len(ztf['g']),'r':len(ztf['r'])},'ztf_saturated':ztf_saturated}
+    early=_early_block(ztf_errors,ztf,ztf_saturated)
     resolved_info={};varchive_attempts=0
     if ztf_ok:
         source,source_reason='ztf','ztf_ok'; raw={b:ztf[b] for b in ('g','r') if ztf_usable[b]}
@@ -271,7 +361,8 @@ def verdict(ra,dec,object_name=''):
                 failure_reason='varchive_unreachable' if varchive.last_error() else 'varchive_no_match'
                 return {'status':'review','reason':failure_reason,'ra':ra,'dec':dec,
                         'object':object_name or _designation(ra,dec),'source':'varchive',
-                        'source_reason':failure_reason,'varchive_attempts':varchive_attempts,**early}
+                        'source_reason':failure_reason,'varchive_attempts':varchive_attempts,
+                        **(_early_block(ztf_errors,ztf,ztf_saturated,measurement_failed=True) if failure_reason=='varchive_unreachable' else early)}
             resolved_info={'resolved_name':resolved.get('name',''),'separation_arcsec':resolved.get('separation_arcsec',''),'varchive_epochs':{'V':0,'g':0}}
             if not _boolean_field(resolved.get('has_lightcurve_asassn')):
                 return {'status':'review','reason':'varchive_no_asassn_curve','ra':ra,'dec':dec,
@@ -292,7 +383,8 @@ def verdict(ra,dec,object_name=''):
                         'object':object_name or _designation(ra,dec),'source':'varchive',
                         'source_reason':'varchive_unreachable','resolved_name':resolved_info['resolved_name'],
                         'separation_arcsec':resolved_info['separation_arcsec'],'varchive_attempts':varchive_attempts,
-                        'varchive_error':varchive.last_error(),**early}
+                        'varchive_error':varchive.last_error(),
+                        **_early_block(ztf_errors,ztf,ztf_saturated,measurement_failed=True)}
             for band in ('V','g'):
                 resolved_info['varchive_epochs'][band]=sum(1 for row in curve if row[3]==band)
             if not curve:
@@ -307,7 +399,8 @@ def verdict(ra,dec,object_name=''):
             return {'status':'review','reason':'varchive_unreachable','ra':ra,'dec':dec,
                     'object':object_name or _designation(ra,dec),'source':'varchive',
                     'source_reason':'varchive_unreachable','varchive_attempts':varchive_attempts,
-                    'varchive_error':f'{type(exc).__name__}: {exc}',**early}
+                    'varchive_error':f'{type(exc).__name__}: {exc}',
+                    **_early_block(ztf_errors,ztf,ztf_saturated,measurement_failed=True)}
     max_gap_days=ZTF_MAX_GAP_DAYS if source=='ztf' else ASAS_SN_MAX_GAP_DAYS
     bands={b:analyze_band(raw[b],max_gap_days,source) for b in raw}
     for b,why in dropped.items():
