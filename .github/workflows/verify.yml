@@ -7,6 +7,9 @@
 #        Seul Apps Script publie une ligne accepted (décision ACCEPT du portail).
 #        Une étape « Garde-fou » annule toute modification de catalogue.csv.
 #
+# Dépendances : requirements.txt s'il existe, puis installation automatique
+#        de tout module manquant détecté à l'import de verify.py.
+#
 # Secrets requis (Settings → Secrets and variables → Actions) :
 #        DISCO_GATEWAY_URL      = https://script.google.com/macros/s/.../exec
 #        DISCO_WORKER_SECRET    = la valeur de WORKER_SECRET (≥ 32 caractères)
@@ -66,11 +69,45 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Dépendances
+      - name: Dépendances déclarées
+        timeout-minutes: 8
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
-          pip install requests
+          if [ -f requirements.txt ]; then
+            echo "requirements.txt trouvé"
+            pip install -r requirements.txt
+          else
+            echo "::notice::pas de requirements.txt — installation minimale puis auto-détection"
+            pip install numpy requests
+          fi
+
+      - name: Auto-dépendances — import de verify.py
+        timeout-minutes: 12
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if out=$(timeout 120 python -c "import verify; print('verify.py importe OK')" 2>&1); then
+              echo "$out"
+              python -c "import sys; print('python', sys.version.split()[0])"
+              exit 0
+            fi
+            echo "$out"
+            mod=$(printf '%s\n' "$out" | sed -n "s/.*No module named '\([^'.]*\).*/\1/p" | head -1)
+            if [ -z "$mod" ]; then
+              echo "::error::import de verify.py impossible pour une autre raison (voir trace ci-dessus)"
+              exit 1
+            fi
+            case "$mod" in
+              sklearn) pkg=scikit-learn ;;
+              PIL) pkg=pillow ;;
+              yaml) pkg=pyyaml ;;
+              cv2) pkg=opencv-python-headless ;;
+              *) pkg="$mod" ;;
+            esac
+            echo "module manquant: $mod → pip install $pkg (tentative $attempt)"
+            pip install --quiet "$pkg" || { echo "::error::installation de $pkg impossible"; exit 1; }
+          done
+          echo "::error::trop de modules manquants — ajoute un requirements.txt au dépôt"
+          exit 1
 
       - name: Préflight — secrets présents
         timeout-minutes: 3
@@ -99,38 +136,27 @@ jobs:
           [ "$fail" = "0" ] || { echo "::error::Préflight échoué — aucun objet traité."; exit 1; }
           echo "Préflight OK · max_objects=$DISCO_MAX_OBJECTS claim_page=$DISCO_CLAIM_PAGE workers=$DISCO_WORKERS"
 
-      - name: Contrat CLI du script (lecture statique, aucune execution)
+      - name: Contrat CLI du script (lecture statique, aucune exécution)
         timeout-minutes: 2
         run: |
-          echo "── options detectees dans batch_verify.py (grep, sans import) ──"
-          grep -o -- '--[a-z][a-z-]*' batch_verify.py | sort -u | sed 's/^/  /' || true
-
-      - name: Diagnostic import de verify.py (60 s max)
-        timeout-minutes: 2
-        run: |
-          start=$(date +%s)
-          if timeout 60 python -c "import verify; print('verify.py importe OK')"; then
-            echo "Import en $(( $(date +%s) - start )) s"
-          else
-            code=$?
-            echo "::error::import de verify.py bloque ou en erreur (code $code) — c'est la cause du blocage"
-            python -c "import sys; print(sys.version)" || true
-            exit 1
-          fi
+          echo "── options déclarées dans batch_verify.py (grep, sans import) ──"
+          grep -o -- "--[a-z][a-z-]*" batch_verify.py | sort -u | sed 's/^/  /' || true
 
       - name: Stage 1 — vider la file
         timeout-minutes: 280
         env:
+          GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
+          WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
           DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
           DISCO_QUEUE_CSV_URL: ${{ secrets.DISCO_QUEUE_CSV_URL }}
         run: |
           set -o pipefail
           ARGS=(--budget-minutes 270)
-          if grep -q -- '--max-objects' batch_verify.py; then
+          if grep -q -- "--max-objects" batch_verify.py; then
             ARGS=(--max-objects "$DISCO_MAX_OBJECTS" --claim-page "$DISCO_CLAIM_PAGE" --workers "$DISCO_WORKERS" --budget-minutes 270)
           else
-            echo "::warning::batch_verify.py ne declare pas --max-objects, invocation minimale"
+            echo "::warning::batch_verify.py ne déclare pas --max-objects, invocation minimale"
           fi
           echo "Invocation : python batch_verify.py ${ARGS[*]}"
           python batch_verify.py "${ARGS[@]}"
@@ -151,12 +177,8 @@ jobs:
         run: |
           git config user.name "disco-bot"
           git config user.email "dsx.catalogue@gmail.com"
-          staged=0
           for f in decisions.csv results.json; do
-            if [ -f "$f" ]; then
-              git add -- "$f"
-              staged=1
-            fi
+            if [ -f "$f" ]; then git add -- "$f"; fi
           done
           if git diff --cached --quiet; then
             echo "Rien à committer : aucune décision nouvelle."
@@ -170,7 +192,7 @@ jobs:
             fi
             echo "::warning::Conflit de poussée, nouvelle tentative ($attempt/3)"; sleep 4
           done
-          echo "::error::Impossible de pousser après 3 tentatives. Les décisions restent dans le file d'attente Apps Script."
+          echo "::error::Impossible de pousser après 3 tentatives. Les décisions restent dans la file Apps Script."
           exit 1
 
       - name: Journal
