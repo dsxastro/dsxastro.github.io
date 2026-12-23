@@ -1,161 +1,168 @@
-# REAL-RUN REVERT AFTER TEST: set max_objects=150000, claim_page=100, workers=10.
-name: DISCO batch verification
+# DISCO — Stage 1 verifier
+#
+# Rôle : vider la file (onglet Queue du Sheet) via la passerelle Apps Script,
+#        mesurer chaque candidat dans ZTF, écrire decisions.csv + results.json.
+#
+# RÈGLE DE COEXISTENCE FIGÉE : ce workflow n'écrit JAMAIS catalogue.csv.
+#        Seul Apps Script publie une ligne accepted (décision ACCEPT du portail).
+#        Une étape « Garde-fou » annule toute modification de catalogue.csv.
+#
+# Secrets requis (Settings → Secrets and variables → Actions) :
+#        DISCO_GATEWAY_URL      = https://script.google.com/macros/s/.../exec
+#        DISCO_WORKER_SECRET    = la valeur de WORKER_SECRET (≥ 32 caractères)
+#        DISCO_QUEUE_CSV_URL    = URL publiée CSV de l'onglet QueuePublic
+#
+# Déclenchement manuel (test) : Actions → DISCO Stage 1 verify → Run workflow
+#        max_objects=2 · claim_page=2 · workers=10
+# Déclenchement planifié : toutes les 15 min, quotas pleins (150000 / 100 / 10).
+
+name: DISCO Stage 1 verify
+
 on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       max_objects:
-        description: 'Maximum candidates for this run'
-        required: true
+        description: 'Nombre maximum d objets à traiter'
+        required: false
         default: '2'
-        type: string
       claim_page:
-        description: 'Candidates requested per authenticated claim page'
-        required: true
+        description: 'Taille de page de claim'
+        required: false
         default: '2'
-        type: string
       workers:
-        description: 'Concurrent candidate workers'
-        required: true
+        description: 'Workers parallèles'
+        required: false
         default: '10'
-        type: string
+
 permissions:
   contents: write
+
 concurrency:
   group: disco-queue
   cancel-in-progress: false
-# Fallbacks for scheduled runs or callers without workflow_dispatch inputs.
+
 env:
-  MAX_OBJECTS: '2'
-  CLAIM_PAGE: '2'
-  WORKERS: '10'
+  DISCO_MAX_OBJECTS: ${{ github.event.inputs.max_objects || '150000' }}
+  DISCO_CLAIM_PAGE: ${{ github.event.inputs.claim_page || '100' }}
+  DISCO_WORKERS: ${{ github.event.inputs.workers || '10' }}
+  PYTHONUNBUFFERED: '1'
+
 jobs:
   verify:
+    name: Drain queue, Stage 1, decisions
     runs-on: ubuntu-latest
     timeout-minutes: 300
+
     steps:
-      - name: Configuration diagnostics (first step)
-        env:
-          DISCO_QUEUE_CSV_URL: ${{ vars.DISCO_QUEUE_CSV_URL }}
-          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: |
-          python3 - <<'PY'
-          import os
-          entries = [
-              ('DISCO_QUEUE_CSV_URL', 'variable', os.environ.get('DISCO_QUEUE_CSV_URL', '')),
-              ('DISCO_GATEWAY_URL', 'secret', os.environ.get('DISCO_GATEWAY_URL', '')),
-              ('DISCO_WORKER_SECRET', 'secret', os.environ.get('DISCO_WORKER_SECRET', '')),
-          ]
-          print('| Configuration | Type | Status | Value |')
-          print('|---|---|---|---|')
-          for name, kind, value in entries:
-              status = 'present' if value.strip() else 'absent'
-              display = ('***' if kind == 'secret' else '<configured>') if status == 'present' else '—'
-              print(f'| {name} | {kind} | {status} | {display} |')
-          PY
-      - name: Validate and check published QueuePublic CSV
-        id: queue_preflight
-        env:
-          DISCO_QUEUE_CSV_URL: ${{ vars.DISCO_QUEUE_CSV_URL }}
-          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-        run: |
-          python3 - <<'PY'
-          import csv, io, os
-          from urllib.request import Request, urlopen
-          from urllib.parse import urlparse
-
-          notice = 'queue URL not configured, nothing to process'
-          output = os.environ.get('GITHUB_OUTPUT', '')
-          def finish(configured, message=None, show_notice=True, exit_code=0):
-              if message:
-                  print(message)
-              if configured:
-                  print('QueuePublic URL validated; entries are available for leased processing.')
-              elif show_notice:
-                  print(notice)
-              if output:
-                  with open(output, 'a', encoding='utf-8') as f:
-                      f.write('configured='+('true' if configured else 'false')+'\n')
-              raise SystemExit(exit_code)
-
-          variable = 'DISCO_QUEUE_CSV_URL'
-          url = os.environ.get(variable, '').strip()
-          if not url:
-              finish(False, 'missing '+variable)
-          try:
-              parsed = urlparse(url)
-              if parsed.scheme != 'https' or not parsed.netloc or not parsed.hostname:
-                  raise ValueError('must be a valid HTTPS URL to the published QueuePublic CSV tab')
-          except Exception as exc:
-              finish(False, variable+': '+str(exc)+'; expected a valid https:// URL to the published QueuePublic CSV tab')
-
-          gateway_name = 'DISCO_GATEWAY_URL'
-          gateway = os.environ.get(gateway_name, '').strip()
-          if not gateway:
-              finish(False, 'missing '+gateway_name+'; expected the deployed Apps Script web-app /exec URL')
-          try:
-              parsed_gateway = urlparse(gateway)
-              if parsed_gateway.scheme != 'https' or not parsed_gateway.netloc or not parsed_gateway.hostname:
-                  raise ValueError('must be a valid HTTPS URL to the deployed Apps Script web app ending in /exec')
-          except Exception as exc:
-              finish(False, gateway_name+': '+str(exc)+'; expected a valid https:// Apps Script web-app /exec URL')
-
-          secret_name = 'DISCO_WORKER_SECRET'
-          if not os.environ.get(secret_name, '').strip():
-              finish(False, 'missing '+secret_name+'; expected the same secret as Apps Script WORKER_SECRET')
-
-          try:
-              request = Request(url, headers={'User-Agent': 'DISCO GitHub Actions queue preflight'})
-              with urlopen(request, timeout=30) as response:
-                  text = response.read().decode('utf-8-sig', 'replace')
-              rows = list(csv.reader(io.StringIO(text)))
-              expected_header = ['seq','id','ra','dec','submitted_by','gaia_source_id','precheck_status','precheck_reason','attempt']
-              if not rows or rows[0] != expected_header:
-                  finish(False, variable+': URL must return the published QueuePublic CSV with header: '+','.join(expected_header))
-              if not any(any(cell.strip() for cell in row) for row in rows[1:]):
-                  finish(False, 'QueuePublic is empty, nothing to process', show_notice=False)
-          except SystemExit:
-              raise
-          except Exception as exc:
-              finish(False, variable+': network/read failure for configured QueuePublic URL ('+type(exc).__name__+': '+str(exc)+')', show_notice=False, exit_code=1)
-          finish(True)
-          PY
-      - uses: actions/checkout@v4
-        if: steps.queue_preflight.outputs.configured == 'true'
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          ref: main
-          persist-credentials: true
-      - uses: actions/setup-python@v5
-        if: steps.queue_preflight.outputs.configured == 'true'
+          fetch-depth: 1
+
+      - name: Python 3.11
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Install verifier dependencies
-        if: steps.queue_preflight.outputs.configured == 'true'
-        run: python -m pip install numpy astropy
-      - name: Drain queue in authenticated pages
-        if: steps.queue_preflight.outputs.configured == 'true'
-        env:
-          GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
-          WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
-          RUN_MAX_OBJECTS: ${{ github.event.inputs.max_objects || env.MAX_OBJECTS }}
-          RUN_CLAIM_PAGE: ${{ github.event.inputs.claim_page || env.CLAIM_PAGE }}
-          RUN_WORKERS: ${{ github.event.inputs.workers || env.WORKERS }}
-        run: python batch_verify.py --catalogue catalogue.csv --decisions decisions.csv --results results.json --max-objects "$RUN_MAX_OBJECTS" --workers "$RUN_WORKERS" --claim-page "$RUN_CLAIM_PAGE" --budget-minutes 270
-      - name: Commit catalogue and decisions atomically
-        if: steps.queue_preflight.outputs.configured == 'true'
+          python-version: '3.11'
+
+      - name: Dépendances
         run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+actions-bot@users.noreply.github.com'
-          git add catalogue.csv decisions.csv
-          if ! git diff --cached --quiet; then
-            git commit -m "Batch DISCO verification results"
-            for attempt in 1 2 3; do
-              if git push origin HEAD:main; then break; fi
-              if [ "$attempt" -eq 3 ]; then exit 1; fi
-              git fetch origin main
-              git rebase origin/main
-            done
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install requests
+
+      - name: Préflight — secrets présents
+        env:
+          GW: ${{ secrets.DISCO_GATEWAY_URL }}
+          SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
+          CSVURL: ${{ secrets.DISCO_QUEUE_CSV_URL }}
+        run: |
+          fail=0
+          if [ -z "$GW" ]; then echo "::error::DISCO_GATEWAY_URL absent"; fail=1; fi
+          if [ -z "$SECRET" ]; then echo "::error::DISCO_WORKER_SECRET absent"; fail=1; fi
+          if [ -z "$CSVURL" ]; then echo "::warning::DISCO_QUEUE_CSV_URL absent (le préflight CSV est sauté)"; fi
+          case "$GW" in
+            https://script.google.com/*) : ;;
+            "") : ;;
+            *) echo "::error::DISCO_GATEWAY_URL ne ressemble pas à une URL Apps Script"; fail=1 ;;
+          esac
+          if [ ${#SECRET} -lt 32 ] && [ -n "$SECRET" ]; then
+            echo "::error::DISCO_WORKER_SECRET fait moins de 32 caractères (la passerelle le refusera)"; fail=1
           fi
+          if [ -n "$CSVURL" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 25 -L "$CSVURL" || echo 000)
+            echo "QueuePublic CSV → HTTP $code"
+            [ "$code" = "200" ] || echo "::warning::QueuePublic CSV ne répond pas 200 (code $code)"
+          fi
+          [ "$fail" = "0" ] || { echo "::error::Préflight échoué — aucun objet traité."; exit 1; }
+          echo "Préflight OK · max_objects=$DISCO_MAX_OBJECTS claim_page=$DISCO_CLAIM_PAGE workers=$DISCO_WORKERS"
+
+      - name: Contrat CLI du script (diagnostic, non bloquant)
+        continue-on-error: true
+        run: |
+          echo "── python batch_verify.py --help ──"
+          python batch_verify.py --help 2>&1 | head -40 || true
+
+      - name: Stage 1 — vider la file
+        env:
+          DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
+          DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
+          DISCO_QUEUE_CSV_URL: ${{ secrets.DISCO_QUEUE_CSV_URL }}
+        run: |
+          set -o pipefail
+          HELP=$(python batch_verify.py --help 2>&1 || true)
+          ARGS=(--budget-minutes 270)
+          case "$HELP" in
+            *--max-objects*) ARGS=(--max-objects "$DISCO_MAX_OBJECTS" --claim-page "$DISCO_CLAIM_PAGE" --workers "$DISCO_WORKERS" --budget-minutes 270) ;;
+          esac
+          echo "Invocation : python batch_verify.py ${ARGS[*]}"
+          python batch_verify.py "${ARGS[@]}"
+
+      - name: Garde-fou — catalogue.csv interdit
+        run: |
+          if git diff --quiet -- catalogue.csv; then
+            echo "catalogue.csv intact (règle de coexistence respectée)."
+          else
+            echo "::error::batch_verify.py a modifié catalogue.csv — INTERDIT. Modification annulée."
+            git checkout -- catalogue.csv
+            exit 1
+          fi
+
+      - name: Commit atomique — decisions.csv + results.json
+        run: |
+          git config user.name "disco-bot"
+          git config user.email "dsx.catalogue@gmail.com"
+          staged=0
+          for f in decisions.csv results.json; do
+            if [ -f "$f" ]; then
+              git add -- "$f"
+              staged=1
+            fi
+          done
+          if git diff --cached --quiet; then
+            echo "Rien à committer : aucune décision nouvelle."
+            exit 0
+          fi
+          git commit -m "DISCO Stage 1 — decisions $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin "${GITHUB_REF_NAME:-main}" && git push origin "HEAD:${GITHUB_REF_NAME:-main}"; then
+              echo "Poussé (tentative $attempt)."
+              exit 0
+            fi
+            echo "::warning::Conflit de poussée, nouvelle tentative ($attempt/3)"; sleep 4
+          done
+          echo "::error::Impossible de pousser après 3 tentatives. Les décisions restent dans le file d'attente Apps Script."
+          exit 1
+
+      - name: Journal
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: disco-stage1-log
+          path: |
+            results.json
+            decisions.csv
+          if-no-files-found: ignore
+          retention-days: 7
