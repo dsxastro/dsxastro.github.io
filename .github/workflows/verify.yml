@@ -73,6 +73,7 @@ jobs:
           pip install requests
 
       - name: Préflight — secrets présents
+        timeout-minutes: 3
         env:
           GW: ${{ secrets.DISCO_GATEWAY_URL }}
           SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
@@ -98,28 +99,44 @@ jobs:
           [ "$fail" = "0" ] || { echo "::error::Préflight échoué — aucun objet traité."; exit 1; }
           echo "Préflight OK · max_objects=$DISCO_MAX_OBJECTS claim_page=$DISCO_CLAIM_PAGE workers=$DISCO_WORKERS"
 
-      - name: Contrat CLI du script (diagnostic, non bloquant)
-        continue-on-error: true
+      - name: Contrat CLI du script (lecture statique, aucune execution)
+        timeout-minutes: 2
         run: |
-          echo "── python batch_verify.py --help ──"
-          python batch_verify.py --help 2>&1 | head -40 || true
+          echo "── options detectees dans batch_verify.py (grep, sans import) ──"
+          grep -o -- '--[a-z][a-z-]*' batch_verify.py | sort -u | sed 's/^/  /' || true
+
+      - name: Diagnostic import de verify.py (60 s max)
+        timeout-minutes: 2
+        run: |
+          start=$(date +%s)
+          if timeout 60 python -c "import verify; print('verify.py importe OK')"; then
+            echo "Import en $(( $(date +%s) - start )) s"
+          else
+            code=$?
+            echo "::error::import de verify.py bloque ou en erreur (code $code) — c'est la cause du blocage"
+            python -c "import sys; print(sys.version)" || true
+            exit 1
+          fi
 
       - name: Stage 1 — vider la file
+        timeout-minutes: 280
         env:
           DISCO_GATEWAY_URL: ${{ secrets.DISCO_GATEWAY_URL }}
           DISCO_WORKER_SECRET: ${{ secrets.DISCO_WORKER_SECRET }}
           DISCO_QUEUE_CSV_URL: ${{ secrets.DISCO_QUEUE_CSV_URL }}
         run: |
           set -o pipefail
-          HELP=$(python batch_verify.py --help 2>&1 || true)
           ARGS=(--budget-minutes 270)
-          case "$HELP" in
-            *--max-objects*) ARGS=(--max-objects "$DISCO_MAX_OBJECTS" --claim-page "$DISCO_CLAIM_PAGE" --workers "$DISCO_WORKERS" --budget-minutes 270) ;;
-          esac
+          if grep -q -- '--max-objects' batch_verify.py; then
+            ARGS=(--max-objects "$DISCO_MAX_OBJECTS" --claim-page "$DISCO_CLAIM_PAGE" --workers "$DISCO_WORKERS" --budget-minutes 270)
+          else
+            echo "::warning::batch_verify.py ne declare pas --max-objects, invocation minimale"
+          fi
           echo "Invocation : python batch_verify.py ${ARGS[*]}"
           python batch_verify.py "${ARGS[@]}"
 
       - name: Garde-fou — catalogue.csv interdit
+        timeout-minutes: 2
         run: |
           if git diff --quiet -- catalogue.csv; then
             echo "catalogue.csv intact (règle de coexistence respectée)."
@@ -130,6 +147,7 @@ jobs:
           fi
 
       - name: Commit atomique — decisions.csv + results.json
+        timeout-minutes: 5
         run: |
           git config user.name "disco-bot"
           git config user.email "dsx.catalogue@gmail.com"
