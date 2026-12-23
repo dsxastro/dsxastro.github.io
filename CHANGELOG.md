@@ -3,6 +3,11 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.4 — 2026-11-27
+- **« Check it yourself »** sur chaque fiche : un lien direct vers la photométrie ZTF brute de l'objet (IRSA, rayon 3″) + un bouton « Copy position » à coller dans SIMBAD ou VSX.
+- Vérifié en direct : la requête IRSA renvoie bien le CSV (`oid,expid,hjd,mjd,mag,magerr,catflags,filtercode,…`) pour une position test. Les liens de recherche SIMBAD/VSX ne sont **pas** publiés : ces services bloquent les requêtes automatisées et changent d'URL — un lien mort sur 500 fiches serait pire que pas de lien.
+- Aucune modification du schéma, du filtre ni de `Code.gs`.
+
 ## v1.3 — 2026-11-27
 - **Chaque badge a maintenant son mini logo** (SVG en ligne, 12 px) : entonnoir = screened, coche = verified, cercle barré = withdrawn, cible = tier 1, deux cercles = tier 2, point d'interrogation = unknown, étincelle = new, flèche circulaire = type revised.
 - Icônes réalisées en masque CSS : elles prennent automatiquement la couleur du badge et restent nettes à toute taille, sans requête réseau.

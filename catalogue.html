@@ -395,6 +395,15 @@ function renderDetail(seq){
   +kv('Record source',r.source?esc(r.source):(r.literature_discoverer?'Literature':'Public submission'),false)
   +kv('Accepted on',r.date?esc(r.date):'—',false)
   +'</div>'
+  +'<div class="card" style="box-shadow:none;background:#fbfcff;border-color:#e7ecf8;margin-top:16px">'
+  +'<h3 style="margin:0 0 6px">Check it yourself</h3>'
+  +'<p class="small" style="margin:0 0 12px">You do not have to trust the score. Open the photometry this record is based on, and see whether the star is already known.</p>'
+  +'<div class="btns" style="margin:0">'
+  +'<a class="btn soft" href="https://irsa.ipac.caltech.edu/cgi-bin/ZTF/nph_light_curves?POS=CIRCLE+'+r.ra+'+'+r.dec+'+0.0008&BANDNAME=g,r&FORMAT=CSV" target="_blank" rel="noopener">Light curve — ZTF via IRSA ↗</a>'
+  +'<button class="btn soft" id="copy-pos" type="button" data-pos="'+r.ra+' '+r.dec+'">Copy position</button>'
+  +'</div>'
+  +'<p class="small" style="margin:12px 0 0">The first link returns the raw g and r photometry within 3 arcseconds — the dip is either in it or it is not. It can take a minute to build. Paste the copied position into SIMBAD or VSX to check whether the star is already known: those services block automated requests and their search pages change, so we give you the position rather than a link that may die.</p>'
+  +'</div>'
   +'<div class="btns" style="margin-top:22px">'
   +'<a class="btn primary" href="'+typeProposalMail(r).replace(/"/g,'%22')+'">Propose a type</a>'
   +'<button class="btn soft" id="copy-link" type="button">Copy link to this record</button>'
@@ -403,6 +412,12 @@ function renderDetail(seq){
   +'<p class="small" style="margin-top:14px">Depth uncertainty is the 1&sigma; photometric error of the survey points at dip minimum, not a formal fitting error. Event count is the number of independent fading events detected in the two bands.</p>'
   +'<p class="small" style="margin-top:16px">A DSX record is a screened candidate, not a confirmed discovery. The type is an interpretation of the light curve and can be revised; every change is logged with its justification.</p>'
   +'</div>';
+  var cp=$('copy-pos');
+  if(cp)cp.addEventListener('click',function(){
+    var txt=cp.getAttribute('data-pos');
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){cp.textContent='Position copied';});}
+    else{window.prompt('Copy this position:',txt);}
+  });
   var btn=$('copy-link');
   if(btn)btn.addEventListener('click',function(){
     var url=location.href;
