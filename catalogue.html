@@ -7,9 +7,14 @@
 <meta name="description" content="Browse, search and inspect DSX records: positions, dip depth, duration, type and tier.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://dsxastro.github.io/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://dsxastro.github.io/">
 <meta property="og:title" content="Catalogue — DSX">
 <meta property="og:description" content="Browse and search DSX records: position, dip depth, duration, type, tier.">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dsxastro.github.io/og-card.png">
 <meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
 <meta name="theme-color" content="#0e1730">
 <style>
@@ -88,6 +93,24 @@ ol.steps{padding-left:20px;margin:10px 0}ol.steps li{margin-bottom:8px}
 details{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fff;margin:10px 0}
 summary{cursor:pointer;font-weight:600}
 @media(max-width:640px){nav.top .links{gap:14px;font-size:.85rem}.card{padding:20px}table.rows th:nth-child(4),table.rows td:nth-child(4){display:none}}
+
+.bdg{display:inline-flex;align-items:center;gap:6px;font-size:.71rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid transparent;white-space:nowrap;line-height:1.5}
+.bdg.screened{background:#eef2ff;border-color:#c9d4ff;color:#2c3fa8}
+.bdg.verified{background:#0f766e;border-color:#0f766e;color:#fff}
+.bdg.fresh{background:#2563eb;border-color:#2563eb;color:#fff}
+.bdg.revised{background:#fff7e6;border-color:#f0d9a8;color:#8a5a00}
+.bdg.tier1{background:#111a36;border-color:#111a36;color:#fff}
+.bdg.tier2{background:#f3efff;border-color:#d9cdff;color:#5b3fb0}
+.bdg.unknown{background:#f1f3f8;border-color:#dde3ef;color:#5b6885}
+.bdg.withdrawn{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.bdgrow{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.legend{display:grid;gap:14px;margin-top:16px}
+.legendrow{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start;border-top:1px solid var(--line);padding-top:14px}
+.legendrow .what b{display:block;font-size:.95rem}
+.legendrow .what span{font-size:.84rem;color:var(--muted)}
+.legendrow .says{font-size:.87rem}
+.legendrow .says .no{color:#9a3412}
+@media(max-width:640px){.legendrow{grid-template-columns:1fr;gap:8px}}
 </style>
 </head>
 <body>
@@ -120,8 +143,9 @@ summary{cursor:pointer;font-weight:600}
 
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Catalogue version 1.2 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>
 <script>
 /* ---- DSX core: CSV load, search, helpers ---- */
@@ -153,7 +177,9 @@ function toRecords(text){
     if(line.length<head.length){line=line.slice();while(line.length<head.length)line.push('');}
     var o={},i;
     for(i=0;i<head.length;i++)o[head[i]]=line[i]===undefined?'':String(line[i]).trim();
-    if(String(o.status||'accepted').toLowerCase()!=='accepted')continue;
+    var st=String(o.status||'accepted').toLowerCase();
+    if(st!=='accepted'&&st!=='withdrawn')continue;
+    o.withdrawn=(st==='withdrawn');
     o.ra=parseFloat(o.ra);o.dec=parseFloat(o.dec);
     o.depth=parseFloat(o.dip_depth);o.dur=parseFloat(o.dip_duration);o.score=parseFloat(o.score);
     o.depthErr=parseFloat(o.depth_err);o.nev=parseInt(o.n_events,10);o.verified=String(o.verified_by||'').trim();
@@ -236,7 +262,7 @@ function setParam(k,v){
 }
 function rowHtml(r,d){
   return '<tr>'
-  +'<td><a class="id" href="#object-'+esc(r.seq)+'">'+esc(r.seq)+'</a></td>'
+  +'<td><a class="id" href="#object-'+esc(r.seq)+'">'+esc(r.seq)+'</a>'+(r.withdrawn?' <span class="bdg withdrawn">Withdrawn</span>':'')+'</td>'
   +'<td class="n">'+esc(r.id)+'</td>'
   +'<td><span class="pill">'+clsChip(className(r))+(className(r)==='unclassified'?'Unknown':esc(className(r)))+'</span></td>'
   +'<td class="n">'+(r.depth?r.depth.toFixed(2)+' mag':'—')+'</td>'
@@ -254,7 +280,7 @@ function renderList(){
   var panel=$('result-panel'), hint=$('search-hint');
   $('q').value=q;
   var sel=$('class-filter'); sel.value=cf;
-  var pool=cf?RECS.filter(function(r){return className(r)===cf;}):RECS;
+  var pool=(cf?RECS.filter(function(r){return className(r)===cf;}):RECS).filter(function(r){return !r.withdrawn;});
   if(!q){
     hint.textContent='Position search radius: 30 arcseconds. Type a position to check whether a star is already catalogued.';
     if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small" style="max-width:520px;margin:0 auto 14px">Screening is running. New records appear here as soon as they are accepted — each one passes three vetoes and a human review.</div><a class="btn primary" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit the first candidate</a> <a class="btn soft" href="./method.html">How screening works</a></div>';return;}
@@ -268,7 +294,7 @@ function renderList(){
     panel.innerHTML=html;
     return;
   }
-  var res=findRecords(pool,q);
+  var res=findRecords(cf?RECS.filter(function(r){return className(r)===cf;}):RECS,q);
   if(res.kind==='coords'){
     hint.textContent='Position search: RA '+res.ra+'°, Dec '+res.dec+'°, radius 30″.';
     if(!res.hits.length){
@@ -306,6 +332,20 @@ function renderDetail(seq){
   var c=className(r);
   var proposer=r.class_by?esc(r.class_by):'';
   var isTier2=String(r.tier)==='2';
+  var ageDays=NaN;
+  if(r.date){var dt=new Date(String(r.date)+'T00:00:00Z');if(!isNaN(dt.getTime()))ageDays=Math.floor((Date.now()-dt.getTime())/86400000);}
+  var revised=!!(r.class_date&&r.date&&String(r.class_date)>String(r.date));
+  var bd=[];
+  if(r.withdrawn)bd.push('<span class="bdg withdrawn">Withdrawn</span>');
+  else bd.push('<span class="bdg screened">Screened</span>');
+  if(r.verified)bd.push('<span class="bdg verified">Verified</span>');
+  bd.push('<span class="bdg '+(isTier2?'tier2':'tier1')+'">'+(isTier2?'Tier 2 · cross-match':'Tier 1 · discovery-tier')+'</span>');
+  if(className(r)==='unclassified')bd.push('<span class="bdg unknown">Unknown type</span>');
+  if(isFinite(ageDays)&&ageDays>=0&&ageDays<=30&&!r.withdrawn)bd.push('<span class="bdg fresh">New</span>');
+  if(revised)bd.push('<span class="bdg revised">Type revised</span>');
+  var badgesHtml='<div class="bdgrow">'+bd.join('')+'</div>'
+    +'<p class="small" style="margin:10px 0 0">What each badge asserts — and what it does not: <a href="./index.html#badges">badge definitions</a>.</p>';
+  var withdrawnHtml=r.withdrawn?'<div class="clsbox" style="background:#fef2f2;border-color:#fca5a5"><div><div class="name" style="font-size:1rem;color:#991b1b">This record has been withdrawn</div><div class="sub">It no longer meets the catalogue standard. It stays in the data with its status, and the reason is recorded in the <a href="./CHANGELOG.md">changelog</a>. It is not deleted.</div></div></div>':'';
   var creditHtml='';
   if(isTier2){
     var who=r.literature_discoverer?esc(r.literature_discoverer):'a previously published study';
@@ -321,9 +361,11 @@ function renderDetail(seq){
     +'</div></div></div>';
   box.innerHTML='<a class="back" href="./catalogue.html">← Back to the catalogue</a>'
   +'<div class="card">'
-  +'<div class="tag" style="color:var(--blue)">DSX record · '+(String(r.tier)==='2'?'Tier 2 · previously published':'Tier 1 · discovery-tier')+'</div>'
+  +'<div class="tag" style="color:var(--blue)">DSX catalogue record</div>'
   +'<h1 style="font-size:clamp(1.7rem,4.5vw,2.5rem);margin:10px 0 4px">'+esc(r.seq)+'</h1>'
   +'<p class="muted" style="margin:0">'+esc(r.id)+'</p>'
+  +badgesHtml
+  +withdrawnHtml
   +clsHtml
   +creditHtml
   +'<div class="kv">'

@@ -7,9 +7,14 @@
 <meta name="description" content="A public catalogue of aperiodic deep occulters: candidate stars screened by a fixed, reproducible filter and reviewed by a human.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://dsxastro.github.io/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://dsxastro.github.io/">
 <meta property="og:title" content="DSX — Dipping Stars Catalogue">
 <meta property="og:description" content="A public catalogue of aperiodic deep occulters, screened by a fixed filter and reviewed by a human.">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dsxastro.github.io/og-card.png">
 <meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
 <meta name="theme-color" content="#0e1730">
 <style>
@@ -88,6 +93,24 @@ ol.steps{padding-left:20px;margin:10px 0}ol.steps li{margin-bottom:8px}
 details{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fff;margin:10px 0}
 summary{cursor:pointer;font-weight:600}
 @media(max-width:640px){nav.top .links{gap:14px;font-size:.85rem}.card{padding:20px}table.rows th:nth-child(4),table.rows td:nth-child(4){display:none}}
+
+.bdg{display:inline-flex;align-items:center;gap:6px;font-size:.71rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid transparent;white-space:nowrap;line-height:1.5}
+.bdg.screened{background:#eef2ff;border-color:#c9d4ff;color:#2c3fa8}
+.bdg.verified{background:#0f766e;border-color:#0f766e;color:#fff}
+.bdg.fresh{background:#2563eb;border-color:#2563eb;color:#fff}
+.bdg.revised{background:#fff7e6;border-color:#f0d9a8;color:#8a5a00}
+.bdg.tier1{background:#111a36;border-color:#111a36;color:#fff}
+.bdg.tier2{background:#f3efff;border-color:#d9cdff;color:#5b3fb0}
+.bdg.unknown{background:#f1f3f8;border-color:#dde3ef;color:#5b6885}
+.bdg.withdrawn{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.bdgrow{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.legend{display:grid;gap:14px;margin-top:16px}
+.legendrow{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start;border-top:1px solid var(--line);padding-top:14px}
+.legendrow .what b{display:block;font-size:.95rem}
+.legendrow .what span{font-size:.84rem;color:var(--muted)}
+.legendrow .says{font-size:.87rem}
+.legendrow .says .no{color:#9a3412}
+@media(max-width:640px){.legendrow{grid-template-columns:1fr;gap:8px}}
 </style>
 </head>
 <body>
@@ -133,10 +156,70 @@ summary{cursor:pointer;font-weight:600}
 </section>
 
 <section class="card">
-<h2>Six types, one badge</h2>
-<p>Every record carries the same DSX badge — a screened, human-reviewed candidate. The type is a second layer of information: an interpretation of the light curve, and sometimes simply <em>unknown</em>.</p>
+<h2>Six types, one record</h2>
+<p>Every record carries the same DSX acceptance standard. The type is a second layer of information: an interpretation of the light curve, and sometimes simply <em>unknown</em>.</p>
 <div class="chips" id="home-chips"></div>
 <p class="small" style="margin-top:16px">Eclipsing binaries are excluded by construction: a periodic, repeating signal fails the non-periodicity veto.</p>
+</section>
+
+
+<section class="card" id="badges">
+<h2>What the badges mean</h2>
+<p>A badge is a claim. Each claim below has a test you could run yourself — and an explicit list of what it does <em>not</em> claim. Nothing here is decorative.</p>
+
+<h3 style="margin-top:22px">1 · How far the record has been checked</h3>
+<div class="legend">
+<div class="legendrow">
+<div><span class="bdg screened">Screened</span></div>
+<div class="what"><b>Every record in this catalogue</b><span>Passed the three vetoes, scored at or above 7/10, and was accepted by a human.</span></div>
+<div class="says"><span class="no">Does not claim:</span> that the object is real, confirmed, or new. A screened record is a candidate that survived a documented filter.</div>
+</div>
+<div class="legendrow">
+<div><span class="bdg verified">Verified</span></div>
+<div class="what"><b>An independent confirmation exists</b><span>A spectrum, a published study, or a named follow-up is credited on the record page (<em>Independent verification</em>).</span></div>
+<div class="says">This is the only badge that claims something beyond our own filter. When it is absent, the record states <em>None yet</em>.</div>
+</div>
+<div class="legendrow">
+<div><span class="bdg withdrawn">Withdrawn</span></div>
+<div class="what"><b>Removed after publication</b><span>The record failed later scrutiny — an artefact, a periodicity, a wrong position. It stays in the data, with its reason and date.</span></div>
+<div class="says">Withdrawn records are hidden from browsing but still reachable by their record number. Deletion is not an option here.</div>
+</div>
+</div>
+
+<h3 style="margin-top:26px">2 · Where the record came from</h3>
+<div class="legend">
+<div class="legendrow">
+<div><span class="bdg tier1">Tier 1 · discovery-tier</span></div>
+<div class="what"><b>Not previously published, to our knowledge</b><span>Either submitted by a person, or recovered from survey data with no prior publication we could find.</span></div>
+<div class="says"><span class="no">Does not claim:</span> that nobody has ever noticed the star. It claims that we found no prior catalogue entry or paper naming it as a deep aperiodic occulter.</div>
+</div>
+<div class="legendrow">
+<div><span class="bdg tier2">Tier 2 · cross-match</span></div>
+<div class="what"><b>Already in the literature</b><span>The record credits <strong>the person named inside the source catalogue</strong> — never the catalogue, never DSX.</span></div>
+<div class="says">These records say it in full: <em>previously published by X, per source Y — DSX claims no discovery for this object.</em></div>
+</div>
+</div>
+
+<h3 style="margin-top:26px">3 · What we know about the object</h3>
+<div class="legend">
+<div class="legendrow">
+<div><span class="bdg unknown">Unknown</span></div>
+<div class="what"><b>No type assigned yet</b><span>Nobody has proposed a classification that survived checking.</span></div>
+<div class="says"><span class="no">Does not mean</span> doubtful. An unknown record passed exactly the same filter as a typed one — the type is an interpretation, not a quality mark.</div>
+</div>
+<div class="legendrow">
+<div><span class="bdg fresh">New</span></div>
+<div class="what"><b>Accepted within the last 30 days</b><span>Nothing more. It is a courtesy for returning visitors, not a statement of importance.</span></div>
+<div class="says">A record loses this badge silently. Nothing else changes about it.</div>
+</div>
+<div class="legendrow">
+<div><span class="bdg revised">Type revised</span></div>
+<div class="what"><b>The type changed after publication</b><span>The classification date is later than the acceptance date. Every change is logged with its justification.</span></div>
+<div class="says">A revision is not an embarrassment; it is the record of someone checking their own work in public.</div>
+</div>
+</div>
+
+<p class="small" style="margin-top:20px">One record can carry several badges at once: <span class="bdg screened">Screened</span> <span class="bdg tier2">Tier 2</span> <span class="bdg verified">Verified</span> is a cross-matched object with a published confirmation. <span class="bdg withdrawn">Withdrawn</span> overrides everything else.</p>
 </section>
 
 <section class="card">
@@ -162,7 +245,7 @@ summary{cursor:pointer;font-weight:600}
   howpublished = {\url{https://dsxastro.github.io}},
   note         = {Dataset: catalogue.csv, CC BY 4.0}
 }</code></pre>
-<p class="small" style="margin-top:14px">Machine-readable citation: <a href="./CITATION.cff">CITATION.cff</a>. A DOI is minted at each release through Zenodo; the version DOI stays stable, so a citation keeps pointing at the same data. Until the first DOI is issued, cite with the URL above and the version number.</p>
+<p class="small" style="margin-top:14px">Machine-readable data: <a href="./catalogue.csv">catalogue.csv</a> — the 20 columns are documented in <a href="./README.md">README.md</a>. Machine-readable citation: <a href="./CITATION.cff">CITATION.cff</a>. A DOI is minted at each release through Zenodo; the version DOI stays stable, so a citation keeps pointing at the same data. Until the first DOI is issued, cite with the URL above and the version number.</p>
 <p class="small">If you use a single record, cite the record number — <code>DSX-2026-0014</code> — so it stays traceable.</p>
 </section>
 
@@ -180,8 +263,9 @@ summary{cursor:pointer;font-weight:600}
 
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
-<div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 <div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Catalogue version 1.2 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
+<div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 </div></footer>
 <script>
 /* ---- DSX core: CSV load, search, helpers ---- */
@@ -298,7 +382,8 @@ document.getElementById('home-search').addEventListener('submit',function(e){
   fetch('./catalogue.csv',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
   .then(function(t){var recs=toRecords(t);paint(recs);})
   .catch(function(){paint(toRecords(DEMO_CSV));var w=document.getElementById('demo-warn');if(w)w.hidden=false;});
-  function paint(recs){
+  function paint(all){
+    var recs=all.filter(function(r){return !r.withdrawn;});   // les records retires ne comptent pas
     var un=recs.filter(function(r){return className(r)==='unclassified'||!r.class;}).length;
     document.getElementById('n-records').textContent=recs.length;
     document.getElementById('n-classified').textContent=recs.length-un;

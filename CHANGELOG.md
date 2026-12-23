@@ -3,6 +3,16 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.2 — 2026-11-27
+- **Système de badges** (8), dérivés des données et jamais attribués à la main :
+  `Screened`, `Verified`, `Withdrawn`, `Tier 1`, `Tier 2`, `Unknown type`, `New`, `Type revised`.
+- Chaque badge est expliqué en deux colonnes : **ce qu'il affirme** / **ce qu'il n'affirme pas** (section « What the badges mean » sur l'overview).
+- Spécification technique sur la page Method : chaque badge = une condition sur une colonne de `catalogue.csv`.
+- Les records `withdrawn` sortent des listes mais restent trouvables par leur numéro, avec un bandeau rouge. Ils ne sont jamais supprimés.
+- Carte sociale `og-card.png` (1200×630) + balises `og:image` / `twitter:image` sur les cinq pages.
+- Nouvelle section **« What is in this repository »** (`method.html#files`) : chaque fichier du dépôt expliqué, avec une note sur le fait que le site n'a **aucun accès en écriture** aux données.
+- Pied de page unifié sur les cinq pages (version, changelog, files, badges, report, cite).
+
 ## v1.1 — 2026-11-27
 - Le nom public devient **DSX** uniquement (DISCO abandonné).
 - `source` ajoutée (20 colonnes) : `Public submission`, `Literature`, ou nom du catalogue d'origine.

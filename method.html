@@ -7,9 +7,14 @@
 <meta name="description" content="How a star enters the catalogue: ten criteria, an internal quality score, human review, and what a DSX record does not claim.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://dsxastro.github.io/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://dsxastro.github.io/">
 <meta property="og:title" content="Method — DSX">
 <meta property="og:description" content="Ten criteria, an internal quality score, human review — and what a DSX record does not claim.">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://dsxastro.github.io/og-card.png">
 <meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
 <meta name="theme-color" content="#0e1730">
 <style>
@@ -88,6 +93,24 @@ ol.steps{padding-left:20px;margin:10px 0}ol.steps li{margin-bottom:8px}
 details{border:1px solid var(--line);border-radius:12px;padding:12px 16px;background:#fff;margin:10px 0}
 summary{cursor:pointer;font-weight:600}
 @media(max-width:640px){nav.top .links{gap:14px;font-size:.85rem}.card{padding:20px}table.rows th:nth-child(4),table.rows td:nth-child(4){display:none}}
+
+.bdg{display:inline-flex;align-items:center;gap:6px;font-size:.71rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:4px 10px;border-radius:999px;border:1px solid transparent;white-space:nowrap;line-height:1.5}
+.bdg.screened{background:#eef2ff;border-color:#c9d4ff;color:#2c3fa8}
+.bdg.verified{background:#0f766e;border-color:#0f766e;color:#fff}
+.bdg.fresh{background:#2563eb;border-color:#2563eb;color:#fff}
+.bdg.revised{background:#fff7e6;border-color:#f0d9a8;color:#8a5a00}
+.bdg.tier1{background:#111a36;border-color:#111a36;color:#fff}
+.bdg.tier2{background:#f3efff;border-color:#d9cdff;color:#5b3fb0}
+.bdg.unknown{background:#f1f3f8;border-color:#dde3ef;color:#5b6885}
+.bdg.withdrawn{background:#fee2e2;border-color:#fca5a5;color:#991b1b}
+.bdgrow{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.legend{display:grid;gap:14px;margin-top:16px}
+.legendrow{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:start;border-top:1px solid var(--line);padding-top:14px}
+.legendrow .what b{display:block;font-size:.95rem}
+.legendrow .what span{font-size:.84rem;color:var(--muted)}
+.legendrow .says{font-size:.87rem}
+.legendrow .says .no{color:#9a3412}
+@media(max-width:640px){.legendrow{grid-template-columns:1fr;gap:8px}}
 </style>
 </head>
 <body>
@@ -176,6 +199,48 @@ summary{cursor:pointer;font-weight:600}
 </section>
 
 
+
+<section class="card" id="badges">
+<h2>Badge specification</h2>
+<p>Badges are derived from the data, not typed by hand. Each one maps to a column of <a href="./catalogue.csv">catalogue.csv</a>, so a reader can verify any badge on any record without asking us.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>Badge</th><th>Condition in the data</th><th>Overrides</th></tr></thead>
+<tbody>
+<tr><td><span class="bdg screened">Screened</span></td><td><code>status = accepted</code> — the default state of every record</td><td>—</td></tr>
+<tr><td><span class="bdg verified">Verified</span></td><td><code>verified_by</code> is non-empty: a named confirmation is credited</td><td>—</td></tr>
+<tr><td><span class="bdg withdrawn">Withdrawn</span></td><td><code>status = withdrawn</code></td><td><strong>all others</strong> — a withdrawn record hides every other badge and leaves the browsing lists</td></tr>
+<tr><td><span class="bdg tier1">Tier 1</span></td><td><code>tier = 1</code> — no prior publication found</td><td>—</td></tr>
+<tr><td><span class="bdg tier2">Tier 2</span></td><td><code>tier = 2</code> — previously published; <code>literature_discoverer</code> and <code>source</code> must be filled</td><td>—</td></tr>
+<tr><td><span class="bdg unknown">Unknown type</span></td><td><code>class = unclassified</code></td><td>—</td></tr>
+<tr><td><span class="bdg fresh">New</span></td><td><code>date</code> is within the last 30 days</td><td>—</td></tr>
+<tr><td><span class="bdg revised">Type revised</span></td><td><code>class_date</code> is later than <code>date</code> — the type changed after publication</td><td>—</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:14px">Two rules hold the system together: <strong>a badge is never granted by hand</strong>, and <strong>no badge claims more than its condition</strong>. <em>Screened</em> does not mean real. <em>Tier 1</em> does not mean nobody ever noticed the star. <em>Unknown</em> does not mean doubtful. The plain-language reading of each badge is on the <a href="./index.html#badges">overview page</a>.</p>
+</section>
+
+
+<section class="card" id="files">
+<h2>What is in this repository</h2>
+<p>Every file here has one job. Nothing is decorative, and no page is written by hand: each one reads <code>catalogue.csv</code> when a visitor opens it, so a record accepted today appears everywhere without anyone republishing the site.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>File</th><th>What it does</th><th>Who opens it</th></tr></thead>
+<tbody>
+<tr><td><a href="./index.html"><b>index.html</b></a></td><td>The overview: what DSX is, what the badges mean, the six types, and the three ways to submit. The front door.</td><td>Anyone arriving for the first time</td></tr>
+<tr><td><a href="./catalogue.html"><b>catalogue.html</b></a></td><td>The catalogue itself: browse by type, search by record number or by position, and the page of every record.</td><td>Visitors checking an object</td></tr>
+<tr><td><a href="./method.html"><b>method.html</b></a></td><td>This page: the ten criteria, the badge specification, the credit policy, the file list you are reading.</td><td>Anyone who wants to challenge the method</td></tr>
+<tr><td><a href="./report.html"><b>report.html</b></a></td><td>How to report an error, and what happens to the report. Corrections are published, not applied silently.</td><td>Reviewers and object owners</td></tr>
+<tr><td><a href="./404.html"><b>404.html</b></a></td><td>Served when a link is wrong — with a search box instead of a dead end.</td><td>Lost visitors</td></tr>
+<tr><td><a href="./catalogue.csv"><b>catalogue.csv</b></a></td><td><strong>The data.</strong> 20 columns, one row per record. This file <em>is</em> the catalogue; the site is only a way to read it.</td><td>Scripts, referees, anyone re-using the data</td></tr>
+<tr><td><a href="./README.md"><b>README.md</b></a></td><td>The schema: every column explained, the filter, the credit policy. The first thing a researcher opens on GitHub.</td><td>Anyone who found the repository before the site</td></tr>
+<tr><td><a href="./CITATION.cff"><b>CITATION.cff</b></a></td><td>Machine-readable citation, read automatically by GitHub and Zenodo.</td><td>Anyone citing the catalogue</td></tr>
+<tr><td><a href="./CHANGELOG.md"><b>CHANGELOG.md</b></a></td><td>Version by version: what was added, what was withdrawn, and why. The public memory of the catalogue.</td><td>Anyone checking that nothing was hidden</td></tr>
+<tr><td><a href="./robots.txt"><b>robots.txt</b></a> · <a href="./sitemap.xml"><b>sitemap.xml</b></a></td><td>Tell search engines which pages exist. Records are never renumbered, so a URL that works keeps working.</td><td>Crawlers</td></tr>
+<tr><td><a href="./og-card.png"><b>og-card.png</b></a></td><td>The 1200×630 card that appears when the site is shared in a message, a post or an email. It is the first thing most people will ever see of DSX.</td><td>Everyone, without clicking</td></tr>
+<tr><td><b>Code.gs</b> <span class="small">(not on GitHub)</span></td><td>The pipeline, in Google Apps Script: the submission queue, the screening run, the review portal, the write to <code>catalogue.csv</code>, the email to the discoverer. Kept apart from the site on purpose — the site can never publish anything by itself.</td><td>The maintainer, and anyone auditing the process</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:16px">That last line is the important one: <strong>the published site has no write access to the data.</strong> A record reaches <code>catalogue.csv</code> only through a human decision taken in the portal, which is the only reason an automated score can never publish an object.</p>
+</section>
+
 <section class="card" id="credit">
 <h2>Who is credited</h2>
 <p>Credit follows one rule: <strong>the catalogue never credits itself with a discovery, and never credits a catalogue with a discovery either.</strong></p>
@@ -221,8 +286,9 @@ summary{cursor:pointer;font-weight:600}
 
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Catalogue version 1.2 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>
 <script>
 /* ---- DSX core: CSV load, search, helpers ---- */
