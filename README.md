@@ -5,6 +5,9 @@ A public catalogue of **aperiodic deep occulters**: stars whose light drops by a
 
 **Site:** https://dsxastro.github.io · **Contact:** dsx.catalogue@gmail.com
 
+**DOI (all versions):** [`10.5281/zenodo.25583472`](https://doi.org/10.5281/zenodo.25583472) · **DOI (v1.4):** [`10.5281/zenodo.25583473`](https://doi.org/10.5281/zenodo.25583473)
+Archived on Zenodo (CERN), registered with DataCite. Data licence: CC BY 4.0.
+
 Every record is a **screened candidate, not a confirmed discovery**. Records are selected by a
 fixed, published filter, then accepted by a human. Nothing is published automatically.
 

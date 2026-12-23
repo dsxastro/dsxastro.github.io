@@ -3,17 +3,22 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
-## v1.4 — 2026-11-27
+## v1.4 — archivée et citables — 2026-12-23
+- **Zenodo DOI version** : `10.5281/zenodo.25583473` · **DOI concept (toutes versions)** : `10.5281/zenodo.25583472`.
+- Enregistrée auprès de DataCite par Zenodo (CERN). Licence CC BY 4.0. Créateur : Mokri, Abdeljalil.
+- Le DOI est affiché dans le bloc *Cite this catalogue*, dans `CITATION.cff`, dans ce README et dans le pied de page des cinq pages.
+
+## v1.4 — 2026-12-23
 - **« Check it yourself »** sur chaque fiche : un lien direct vers la photométrie ZTF brute de l'objet (IRSA, rayon 3″) + un bouton « Copy position » à coller dans SIMBAD ou VSX.
 - Vérifié en direct : la requête IRSA renvoie bien le CSV (`oid,expid,hjd,mjd,mag,magerr,catflags,filtercode,…`) pour une position test. Les liens de recherche SIMBAD/VSX ne sont **pas** publiés : ces services bloquent les requêtes automatisées et changent d'URL — un lien mort sur 500 fiches serait pire que pas de lien.
 - Aucune modification du schéma, du filtre ni de `Code.gs`.
 
-## v1.3 — 2026-11-27
+## v1.3 — 2026-12-23
 - **Chaque badge a maintenant son mini logo** (SVG en ligne, 12 px) : entonnoir = screened, coche = verified, cercle barré = withdrawn, cible = tier 1, deux cercles = tier 2, point d'interrogation = unknown, étincelle = new, flèche circulaire = type revised.
 - Icônes réalisées en masque CSS : elles prennent automatiquement la couleur du badge et restent nettes à toute taille, sans requête réseau.
 - Aucun fichier image supplémentaire : les 8 logos sont embarqués dans les trois pages.
 
-## v1.2 — 2026-11-27
+## v1.2 — 2026-12-23
 - **Système de badges** (8), dérivés des données et jamais attribués à la main :
   `Screened`, `Verified`, `Withdrawn`, `Tier 1`, `Tier 2`, `Unknown type`, `New`, `Type revised`.
 - Chaque badge est expliqué en deux colonnes : **ce qu'il affirme** / **ce qu'il n'affirme pas** (section « What the badges mean » sur l'overview).
@@ -23,7 +28,7 @@ une erreur devient `status: withdrawn`, avec sa raison.
 - Nouvelle section **« What is in this repository »** (`method.html#files`) : chaque fichier du dépôt expliqué, avec une note sur le fait que le site n'a **aucun accès en écriture** aux données.
 - Pied de page unifié sur les cinq pages (version, changelog, files, badges, report, cite).
 
-## v1.1 — 2026-11-27
+## v1.1 — 2026-12-23
 - Le nom public devient **DSX** uniquement (DISCO abandonné).
 - `source` ajoutée (20 colonnes) : `Public submission`, `Literature`, ou nom du catalogue d'origine.
 - **Refus de doublon avant écriture** : une position déjà cataloguée à moins de 10″ est refusée à l'acceptation ; rien n'est ajouté.
@@ -32,7 +37,7 @@ une erreur devient `status: withdrawn`, avec sa raison.
 - « Screening score » renommé **internal quality score**.
 - Page 404, `robots.txt`, `sitemap.xml`, `README.md`.
 
-## v1.0 — 2026-11-27
+## v1.0 — 2026-12-23
 Première version publique.
 
 - Schéma `catalogue.csv` — 19 colonnes : `seq, id, ra, dec, dip_depth, dip_duration, depth_err, n_events, class, class_by, class_date, tier, score, verified_by, wise_excess, submitted_by, literature_discoverer, date, status`.

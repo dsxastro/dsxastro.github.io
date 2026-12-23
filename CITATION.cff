@@ -5,8 +5,9 @@ abstract: "A public catalogue of candidate stars showing aperiodic deep occultat
 authors:
   - family-names: "Mokri"
     given-names: "Abdeljalil"
-version: "1.1"
-date-released: "2026-11-27"
+version: "1.4"
+date-released: "2026-12-23"
+doi: 10.5281/zenodo.25583473
 license: CC-BY-4.0
 url: "https://dsxastro.github.io"
 repository-code: "https://github.com/dsxastro/dsxastro.github.io"
