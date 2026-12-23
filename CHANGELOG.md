@@ -3,6 +3,11 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.3 — 2026-11-27
+- **Chaque badge a maintenant son mini logo** (SVG en ligne, 12 px) : entonnoir = screened, coche = verified, cercle barré = withdrawn, cible = tier 1, deux cercles = tier 2, point d'interrogation = unknown, étincelle = new, flèche circulaire = type revised.
+- Icônes réalisées en masque CSS : elles prennent automatiquement la couleur du badge et restent nettes à toute taille, sans requête réseau.
+- Aucun fichier image supplémentaire : les 8 logos sont embarqués dans les trois pages.
+
 ## v1.2 — 2026-11-27
 - **Système de badges** (8), dérivés des données et jamais attribués à la main :
   `Screened`, `Verified`, `Withdrawn`, `Tier 1`, `Tier 2`, `Unknown type`, `New`, `Type revised`.
