@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Method — DISCO · DSX Astro</title>
-<meta name="description" content="How a star enters the catalogue: three vetoes, a screening score, human review, and what a DSX record does not claim.">
+<title>Method — DSX Dipping Stars Catalogue</title>
+<meta name="description" content="How a star enters the catalogue: ten criteria, an internal quality score, human review, and what a DSX record does not claim.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Method — DISCO">
-<meta property="og:description" content="Three vetoes, a screening score, human review — and what a DSX record does not claim.">
+<meta property="og:title" content="Method — DSX">
+<meta property="og:description" content="Ten criteria, an internal quality score, human review — and what a DSX record does not claim.">
 <meta name="twitter:card" content="summary">
-<meta property="og:site_name" content="DISCO · DSX Astro">
+<meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
 <meta name="theme-color" content="#0e1730">
 <style>
 :root{--ink:#111a36;--muted:#5b6885;--blue:#435be8;--bg:#f6f8fd;--line:#e2e7f2;--card:#fff;--soft:#eef2ff}
@@ -92,7 +92,7 @@ summary{cursor:pointer;font-weight:600}
 </head>
 <body>
 <nav class="top"><div class="wrap">
-<a class="brand" href="./index.html"><span class="dot"></span>DISCO · DSX ASTRO</a>
+<a class="brand" href="./index.html"><span class="dot"></span>DSX · Dipping Stars Catalogue</a>
 <div class="links">
 <a href="./index.html" >Overview</a>
 <a href="./catalogue.html" >Catalogue</a>
@@ -108,7 +108,7 @@ summary{cursor:pointer;font-weight:600}
 
 <section class="card">
 <h2>The question</h2>
-<p>DISCO looks for stars that answer <em>yes</em> to a single question:</p>
+<p>DSX looks for stars that answer <em>yes</em> to a single question:</p>
 <p class="callout" style="background:var(--soft);border-left:4px solid var(--blue);padding:14px 18px;border-radius:8px"><strong>Does the light of this star drop by at least 0.50 magnitude, for longer than one day, without repeating on a period?</strong></p>
 <p>That question defines a generic category — the <strong>aperiodic deep occulter</strong>. It is deliberately blind to physics: a young star crossed by a dust clump and a fading accretion disc both answer yes, for entirely different reasons. The physics is added later, as a type, by a human.</p>
 </section>
@@ -123,12 +123,27 @@ summary{cursor:pointer;font-weight:600}
 </div>
 </section>
 
-<section class="card">
-<h2>The screening score</h2>
-<p>Above the vetoes, each candidate is scored out of 10 on light-curve quality: how many independent fading events are visible, how well the two survey bands agree in depth (a real dust occultation is achromatic within a few hundredths of a magnitude), photometric precision, saturation, and cadence.</p>
-<p>The score is a <strong>screening aid, not a probability</strong>. It ranks how much a light curve looks like a real event rather than an artefact. It never publishes anything: only a candidate that passes all three vetoes and scores at or above the threshold is sent for human review, and a record exists only after a human accepts it.</p>
-<details><summary>Why is the full criteria table not published?</summary>
-<p class="small" style="margin:10px 0 0">The detailed thresholds and the per-object breakdown are kept internal: they describe how the pipeline is tuned, not what the catalogue claims. The catalogue itself is fully public — every record shows its depth, duration, score and tier. For a specific record, the maintainer can share the screening output on request.</p></details>
+<section class="card" id="criteria">
+<h2>Ten criteria, three of them vetoes</h2>
+<p>Every candidate is measured against the same ten questions on public survey photometry. Each answered question is one point. <strong>Three of them are vetoes</strong>: a candidate that fails one is dropped, whatever its score.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>#</th><th>Criterion</th><th>Threshold</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td>Dip depth</td><td>&ge; 0.50 mag</td><td><span class="pill">veto</span></td></tr>
+<tr><td class="n">2</td><td>Event duration</td><td>&gt; 1.00 day</td><td><span class="pill">veto</span></td></tr>
+<tr><td class="n">3</td><td>Non-periodic</td><td>false-alarm probability &ge; 0.01 in both bands</td><td><span class="pill">veto</span></td></tr>
+<tr><td class="n">4</td><td>Repeated events</td><td>&ge; 2 events in total, &ge; 1 in each band</td><td>point</td></tr>
+<tr><td class="n">5</td><td>Usable cadence</td><td>&ge; 10 valid points in both bands</td><td>point</td></tr>
+<tr><td class="n">6</td><td>Achromatic pair</td><td>&ge; 1 contemporaneous pair within 0.10 mag</td><td>point</td></tr>
+<tr><td class="n">7</td><td>Photometric precision</td><td>median magnitude error &le; 0.10 mag, both bands</td><td>point</td></tr>
+<tr><td class="n">8</td><td>Unsaturated</td><td>neither band flagged saturated</td><td>point</td></tr>
+<tr><td class="n">9</td><td>Complete retrieval</td><td>no survey band retrieval error</td><td>point</td></tr>
+<tr><td class="n">10</td><td>Period-search coverage</td><td>&ge; 20 valid points in both bands</td><td>point</td></tr>
+</tbody></table>
+<p style="margin-top:16px">A candidate is sent for human review only if <strong>all three vetoes pass and the score is at or above 7 of 10</strong>. Nothing below that line ever reaches a review page.</p>
+<p class="callout" style="background:var(--soft);border-left:4px solid var(--blue);padding:14px 18px;border-radius:8px"><strong>The internal quality score is not a probability.</strong> It counts how many of the ten criteria a light curve satisfies — nothing more. A record at 10/10 is a light curve that passes every check; it is not ten times more likely to be real than a record at 7/10.</p>
+<details><summary>What is still not published?</summary>
+<p class="small" style="margin:10px 0 0">The per-object breakdown: which specific epochs were used, the fit residuals, the raw index of the ten checks for a given record. The thresholds above are public, so the filter can be checked and challenged; the intermediate numbers stay internal until the maintainer can share a full screening report per record. Every record page already shows what matters: depth with its uncertainty, duration, number of independent events, the score and the tier.</p></details>
 </section>
 
 <section class="card">
@@ -160,6 +175,21 @@ summary{cursor:pointer;font-weight:600}
 </div>
 </section>
 
+
+<section class="card" id="credit">
+<h2>Who is credited</h2>
+<p>Credit follows one rule: <strong>the catalogue never credits itself with a discovery, and never credits a catalogue with a discovery either.</strong></p>
+<table class="rows" style="margin-top:12px">
+<thead><tr><th>How the object reached DSX</th><th>Who is named as discoverer</th><th>Tier</th></tr></thead>
+<tbody>
+<tr><td>A person submitted the position</td><td>That person — <em>Submitted by</em> on the record page</td><td class="n">1</td></tr>
+<tr><td>Found in a published catalogue (VSX and others)</td><td><strong>The person named inside that catalogue as the discoverer</strong> — never the catalogue, never DSX. The source is stated on the record.</td><td class="n">2</td></tr>
+<tr><td>The star was recovered from survey data with no prior publication</td><td>The DSX maintainer, as compiler of the record — and the record says it has not been independently verified</td><td class="n">1</td></tr>
+</tbody></table>
+<p style="margin-top:14px">A Tier 2 record carries an explicit line: <em>previously published by X, per source Y — DSX claims no discovery for this object.</em> If the credited name in the source catalogue is itself a team or an anonymous survey, the record says so rather than inventing a person.</p>
+<p class="small">Type attribution is credited separately: the person who proposed a type appears as <em>Type proposed by</em>, and the maintainer who accepted it is recorded in the classification log.</p>
+</section>
+
 <section class="card">
 <h2>Proposing a type</h2>
 <ol class="steps">
@@ -184,13 +214,13 @@ summary{cursor:pointer;font-weight:600}
 
 <section class="card">
 <h2>Sources and independence</h2>
-<p class="small">Photometry: public ZTF light curves, retrieved through the NASA/IPAC Infrared Science Archive with the standard artefact mask. Astrometry and candidate selection: public Gaia catalogues and VSX for literature cross-matching. DISCO is an independent project and is not affiliated with ZTF, Gaia, IRSA or VSX.</p>
+<p class="small">Photometry: public ZTF light curves, retrieved through the NASA/IPAC Infrared Science Archive with the standard artefact mask. Astrometry and candidate selection: public Gaia catalogues and VSX for literature cross-matching. DSX is an independent project and is not affiliated with ZTF, Gaia, IRSA or VSX.</p>
 <p class="small">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p>
 </section>
 </main>
 
 <footer><div class="wrap">
-<div>DISCO — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
+<div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 <div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>

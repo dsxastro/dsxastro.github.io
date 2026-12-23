@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Catalogue — DISCO · DSX Astro</title>
+<title>Catalogue — DSX Dipping Stars Catalogue</title>
 <meta name="description" content="Browse, search and inspect DSX records: positions, dip depth, duration, type and tier.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Catalogue — DISCO">
+<meta property="og:title" content="Catalogue — DSX">
 <meta property="og:description" content="Browse and search DSX records: position, dip depth, duration, type, tier.">
 <meta name="twitter:card" content="summary">
-<meta property="og:site_name" content="DISCO · DSX Astro">
+<meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
 <meta name="theme-color" content="#0e1730">
 <style>
 :root{--ink:#111a36;--muted:#5b6885;--blue:#435be8;--bg:#f6f8fd;--line:#e2e7f2;--card:#fff;--soft:#eef2ff}
@@ -92,7 +92,7 @@ summary{cursor:pointer;font-weight:600}
 </head>
 <body>
 <nav class="top"><div class="wrap">
-<a class="brand" href="./index.html"><span class="dot"></span>DISCO · DSX ASTRO</a>
+<a class="brand" href="./index.html"><span class="dot"></span>DSX · Dipping Stars Catalogue</a>
 <div class="links">
 <a href="./index.html" >Overview</a>
 <a href="./catalogue.html" class="on">Catalogue</a>
@@ -104,7 +104,8 @@ summary{cursor:pointer;font-weight:600}
 
 <div id="view-list">
 <h1 style="font-size:clamp(1.8rem,4.5vw,2.6rem);margin:0 0 8px">Catalogue</h1>
-<p class="muted" style="margin:0 0 4px">Every record below passed the three vetoes and scored at or above the screening threshold, then was accepted by a human. Click a record to open its page.</p>
+<p class="muted" style="margin:0 0 4px">Every record below passed the three vetoes and scored at or above the threshold, then was accepted by a human. Click a record to open its page.</p>
+<p class="small" style="margin:0 0 4px"><strong>An unknown type is not a doubtful record.</strong> The type is an interpretation of the light curve; the record itself passed every check. Unknown simply means nobody has proposed a convincing classification yet.</p>
 <form class="searchbar" id="search-form" action="./catalogue.html" method="get">
 <input type="text" name="q" id="q" placeholder="Record number (DSX-2026-0014) or position (100.4609 +9.7725)" autocomplete="off" spellcheck="false">
 <select id="class-filter"><option value="">All types</option></select>
@@ -118,7 +119,7 @@ summary{cursor:pointer;font-weight:600}
 </div>
 
 <footer><div class="wrap">
-<div>DISCO — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
+<div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 <div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a><br>Catalogue version 1.0 · <a href="./CHANGELOG.md">changelog</a> · <a href="./report.html">Report an error</a> · <a href="./index.html#cite">Cite this catalogue</a></div>
 </div></footer>
@@ -304,10 +305,18 @@ function renderDetail(seq){
   }
   var c=className(r);
   var proposer=r.class_by?esc(r.class_by):'';
+  var isTier2=String(r.tier)==='2';
+  var creditHtml='';
+  if(isTier2){
+    var who=r.literature_discoverer?esc(r.literature_discoverer):'a previously published study';
+    var src=r.source?esc(r.source):'the published literature';
+    creditHtml='<div class="clsbox" style="background:#fff8e8;border-color:#f0d9a8"><div><div class="name" style="font-size:1rem">Previously published by '+who+'</div>'
+      +'<div class="sub">Source: '+src+'. <strong>DSX claims no discovery for this object</strong> — it is catalogued here as a cross-match, kept because it satisfies the same filter as every other record.</div></div></div>';
+  }
   var clsHtml='<div class="clsbox"><span class="dotc '+(DSX_CLASSC[c]||'c0')+'" style="width:14px;height:14px"></span><div>'
     +'<div class="name">'+(c==='unclassified'?'Unknown':esc(c))+'</div>'
     +'<div class="sub">'+(c==='unclassified'
-        ?'No type has been assigned yet. Propose one below — if it is verified, your name appears on this page.'
+        ?'No type has been assigned yet. This is not a doubtful record: it passed all three vetoes'+(isFinite(r.score)?' and scored '+r.score+'/10':'')+'. Unknown only means no classification has been verified yet — propose one below, and if it holds your name appears on this page.'
         :'Type assigned by the catalogue maintainer'+(r.class_date?' on '+esc(r.class_date):'')+'.'+(proposer?' Proposed by <strong>'+proposer+'</strong>.':''))
     +'</div></div></div>';
   box.innerHTML='<a class="back" href="./catalogue.html">← Back to the catalogue</a>'
@@ -316,6 +325,7 @@ function renderDetail(seq){
   +'<h1 style="font-size:clamp(1.7rem,4.5vw,2.5rem);margin:10px 0 4px">'+esc(r.seq)+'</h1>'
   +'<p class="muted" style="margin:0">'+esc(r.id)+'</p>'
   +clsHtml
+  +creditHtml
   +'<div class="kv">'
   +kv('Right ascension','RA '+r.ra.toFixed(4)+'° &nbsp;<span class="small">'+fmtRa(r.ra)+'</span>',false)
   +kv('Declination','Dec '+r.dec.toFixed(4)+'° &nbsp;<span class="small">'+fmtDec(r.dec)+'</span>',false)
@@ -323,9 +333,10 @@ function renderDetail(seq){
   +kv('Dip duration',(isFinite(r.dur)?r.dur.toFixed(2)+' days':'—'),true)
   +kv('Independent events',(isFinite(r.nev)&&r.nev>0?String(r.nev):'—'),true)
   +kv('Independent verification',(r.verified?esc(r.verified):'<span class="small">None yet — see the method page</span>'),false)
-  +kv('Screening score',(isFinite(r.score)?r.score+' / 10':'—'),true)
+  +kv('Internal quality score',(isFinite(r.score)?r.score+' / 10':'—'),true)
   +kv('Submitted by',r.submitted_by?esc(r.submitted_by):'—',false)
   +kv('Literature discoverer',r.literature_discoverer?esc(r.literature_discoverer):'—',false)
+  +kv('Record source',r.source?esc(r.source):(r.literature_discoverer?'Literature':'Public submission'),false)
   +kv('Accepted on',r.date?esc(r.date):'—',false)
   +'</div>'
   +'<div class="btns" style="margin-top:22px">'

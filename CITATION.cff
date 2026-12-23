@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use this catalogue, please cite it as below."
-title: "DISCO: the Dipping Stars Catalogue of aperiodic deep occulters (DSX)"
+title: "DSX: the Dipping Stars Catalogue of aperiodic deep occulters"
 abstract: "A public catalogue of candidate stars showing aperiodic deep occultations, screened by a fixed reproducible filter and reviewed by a human before publication. Records are candidates, not confirmed discoveries."
 authors:
   - family-names: "Mokri"
     given-names: "Abdeljalil"
-version: "1.0"
+version: "1.1"
 date-released: "2026-11-27"
 license: CC-BY-4.0
 url: "https://dsxastro.github.io"
