@@ -3,6 +3,11 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.6 — 2026-12-23
+- **Licences explicites** : `LICENSE` (MIT pour le code du site) et `LICENSE-DATA` (CC BY 4.0 pour `catalogue.csv`). GitHub affiche enfin une licence au lieu de « none ».
+- **Le portail ne masque plus les erreurs** : au lieu de « Action non terminée », il affiche la cause technique réelle (jeton expiré, en-tête de `catalogue.csv` modifié, quota API) et rappelle que **rien n'a été écrit**.
+- **Compteurs Tier 1 / Tier 2** sur l'accueil : le ratio est la mesure honnête de ce que le catalogue apporte.
+
 ## v1.5 — 2026-12-23
 Corrections issues de l'audit des risques.
 

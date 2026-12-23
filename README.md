@@ -98,7 +98,8 @@ Photometry: public ZTF light curves via the NASA/IPAC Infrared Science Archive, 
 mask. Astrometry: public Gaia catalogues. Literature cross-match: VSX.
 DSX is independent and unaffiliated with ZTF, Gaia, IRSA or VSX.
 
-Data licence: **CC BY 4.0**. Cite using `CITATION.cff`.
+Data licence: **CC BY 4.0** (`LICENSE-DATA`). Code licence: **MIT** (`LICENSE`).
+Cite using `CITATION.cff`.
 
 ---
 

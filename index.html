@@ -152,10 +152,12 @@ summary{cursor:pointer;font-weight:600}
 <section>
 <div class="stats">
 <div class="stat"><div class="n" id="n-records">—</div><div class="l">Catalogue records</div></div>
+<div class="stat"><div class="n" id="n-tier1">—</div><div class="l">Tier 1 · discovery-tier</div></div>
+<div class="stat"><div class="n" id="n-tier2">—</div><div class="l">Tier 2 · cross-match</div></div>
 <div class="stat"><div class="n" id="n-classified">—</div><div class="l">With a type</div></div>
 <div class="stat"><div class="n" id="n-unclass">—</div><div class="l">Awaiting a type</div></div>
-<div class="stat"><div class="n">2</div><div class="l">Independent surveys</div></div>
 </div>
+<p class="small" style="margin:12px 0 0">Tier 2 records are cross-matches: the object is already published, the discoverer credited is the person named in the source catalogue, and DSX claims no discovery for it. The Tier 1 / Tier 2 ratio is what tells you what this catalogue actually adds.</p>
 </section>
 
 <section class="card">
@@ -403,7 +405,10 @@ document.getElementById('home-search').addEventListener('submit',function(e){
   function paint(all){
     var recs=all.filter(function(r){return !r.withdrawn;});   // les records retires ne comptent pas
     var un=recs.filter(function(r){return className(r)==='unclassified'||!r.class;}).length;
+    var t2=recs.filter(function(r){return String(r.tier)==='2';}).length;
     document.getElementById('n-records').textContent=recs.length;
+    document.getElementById('n-tier1').textContent=recs.length-t2;
+    document.getElementById('n-tier2').textContent=t2;
     document.getElementById('n-classified').textContent=recs.length-un;
     document.getElementById('n-unclass').textContent=un;
   }
