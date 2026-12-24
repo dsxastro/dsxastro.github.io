@@ -13,12 +13,14 @@ dip, le nombre d'événements, ni la FAP de périodicité. Il note 7 critères s
 
 Critères Gaia (7) :
     G1 profondeur   range_mag_g_fov        >= 0.50 mag
-    G2 gris         |range_bp - range_rp|  <= 0.15 mag   (une pulsation est colorée)
-    G3 points       num_selected_g_fov     >= 20
-    G4 base         time_duration_g_fov    >= 500 j
-    G5 vu en BP     range_mag_bp           >= 0.25 mag
-    G6 vu en RP     range_mag_rp           >= 0.25 mag
-    G7 propre       ruwe                   <  1.4        (ni double, ni artefact)
+    G2 points       num_selected_g_fov     >= 20
+    G3 base         time_duration_g_fov    >= 500 j
+    G4 vu en BP     range_mag_bp           >= 0.25 mag
+    G5 vu en RP     range_mag_rp           >= 0.25 mag
+    G6 astrométrie  ruwe                   <  3.0        (1,4 rejetait les étoiles jeunes)
+
+Le test achromatique N'EST PAS dans Gaia : range_bp et range_rp sont des
+minima/maxima pris à des transits différents, jamais simultanés. Il reste ZTF-only.
 
 Aucune exception ne sort de measure() : en cas de panne Gaia, on renvoie
 gaia_status='unavailable' et la cascade continue vers ZTF.
@@ -41,6 +43,10 @@ RETRIES = 3
 RETRY_PAUSE = 6.0
 CACHE_PATH = os.environ.get("GAIA_CACHE_PATH", "gaia_cache.json")
 
+# Le cache est versionné : sans cela, une mesure calculée avec d'anciens critères
+# resservirait après un changement de seuils (bug attrapé le 24/12).
+CACHE_VERSION = "v2.2-6crit"
+
 # Garde-fous de production : Gaia est un étage, pas une source de panne.
 ENABLED = os.environ.get("GAIA_ENABLED", "1") not in ("0", "false", "False", "")
 MAX_QUERIES = int(os.environ.get("GAIA_MAX_QUERIES", "200") or 200)
@@ -48,21 +54,25 @@ _used = 0
 
 THRESHOLDS = {
     "depth": 0.50,      # G1
-    "gray": 0.15,       # G2
+    "gray": 0.15,       # informatif seulement (plus un critère)
     "points": 20,       # G3
     "baseline": 500.0,  # G4
     "band_amp": 0.25,   # G5 / G6
-    "ruwe": 1.4,        # G7
+    "ruwe": 3.0,        # G6 — 1,4 rejetait UX Ori (1,64) : les étoiles jeunes ont un disque/compagnon
 }
 
+# 6 critères seulement. Le test achromatique a été RETIRÉ : range_mag_bp et
+# range_mag_rp sont des minima/maxima sur 34 mois, pris à des transits différents —
+# ils ne sont pas simultanés, donc |dBP-dRP| ne mesure pas la couleur d'un même dip.
+# Vérifié sur MV Lyr (0,922), UX Ori (0,602), WW Vul (0,546) : les trois vrais
+# candidats à poussière échouaient. Le test achromatique reste ZTF-only (critère 6).
 CRITERIA = [
     {"id": "G1", "name": "Gaia dip depth >= 0.50 mag"},
-    {"id": "G2", "name": "Achromatic (|dBP-dRP| <= 0.15 mag)"},
-    {"id": "G3", "name": "At least 20 Gaia transits"},
-    {"id": "G4", "name": "Baseline >= 500 days"},
-    {"id": "G5", "name": "Dip seen in BP"},
-    {"id": "G6", "name": "Dip seen in RP"},
-    {"id": "G7", "name": "Clean astrometry (ruwe < 1.4)"},
+    {"id": "G2", "name": "At least 20 Gaia transits"},
+    {"id": "G3", "name": "Baseline >= 500 days"},
+    {"id": "G4", "name": "Dip seen in BP (>= 0.25 mag)"},
+    {"id": "G5", "name": "Dip seen in RP (>= 0.25 mag)"},
+    {"id": "G6", "name": "Astrometry usable (ruwe < 3.0)"},
 ]
 
 _ADCQL = """
@@ -110,7 +120,7 @@ def _query_with_retry(adql: str) -> list[dict]:
 # cache disque (500 objets = 500 requêtes : inutile de les refaire)
 # --------------------------------------------------------------------------- #
 def _cache_key(ra: float, dec: float) -> str:
-    return f"{float(ra):.5f},{float(dec):.5f}"
+    return f"{CACHE_VERSION}:{float(ra):.5f},{float(dec):.5f}"
 
 
 def _cache_load() -> dict:
@@ -177,8 +187,11 @@ def measure(ra, dec, gaia_source_id="", use_cache=True) -> dict:
     cache = _cache_load() if use_cache else {}
     if use_cache and key in cache:
         cached = dict(cache[key])
-        cached["gaia_cached"] = True
-        return cached
+        # garde-fou supplémentaire : une entrée dont la note max ne correspond plus
+        # au jeu de critères courant est ignorée, pas servie.
+        if cached.get("gaia_max_score") == len(CRITERIA):
+            cached["gaia_cached"] = True
+            return cached
 
     if not ENABLED:
         return _empty("skipped", "étage Gaia désactivé (GAIA_ENABLED=0)")
@@ -219,7 +232,6 @@ def measure(ra, dec, gaia_source_id="", use_cache=True) -> dict:
         else:
             checks = [
                 rg is not None and rg >= THRESHOLDS["depth"],
-                gray is not None and gray <= THRESHOLDS["gray"],
                 npts is not None and npts >= THRESHOLDS["points"],
                 base is not None and base >= THRESHOLDS["baseline"],
                 rbp is not None and rbp >= THRESHOLDS["band_amp"],
@@ -234,7 +246,7 @@ def measure(ra, dec, gaia_source_id="", use_cache=True) -> dict:
             ok_all = all(checks)
             result = _empty(
                 "ok",
-                "dip gris confirmé par Gaia" if ok_all else
+                "dip confirmé par Gaia (6 critères, sans test de couleur)" if ok_all else
                 "Gaia ne confirme pas : " + ", ".join(e["id"] for e in entries if not e["pass"]),
                 **base_info,
             )
@@ -284,9 +296,14 @@ def resolve_status(gaia: dict, ztf_failed: bool, default_status: str) -> str:
 # --------------------------------------------------------------------------- #
 # balayage de masse (collab 3) — conservé ici pour un seul point d'entrée
 # --------------------------------------------------------------------------- #
-def sweep(limit=300, depth=0.50, gray=0.15, points=20, gmin=8.0, gmax=16.0,
+def sweep(limit=300, depth=0.50, gray=None, points=20, gmin=8.0, gmax=16.0,
           baseline=500.0, out_path="gaia_candidates.csv") -> dict:
-    """Trouve des candidats partout dans le ciel (aucun token, G 8-16)."""
+    """Trouve des candidats partout dans le ciel (aucun token, G 8-16).
+
+    gray=None par défaut : le filtre de couleur a été retiré des critères (v2.2),
+    il rejetait MV Lyr (0,92) et UX Ori (0,60). Ne le réactive que pour un test.
+    """
+    color = f"AND ABS(range_mag_bp - range_mag_rp) <= {gray} " if gray is not None else ""
     adql = (
         f"SELECT TOP {int(limit)} source_id, num_selected_g_fov, range_mag_g_fov, "
         "range_mag_bp, range_mag_rp, median_mag_g_fov, time_duration_g_fov "
@@ -294,7 +311,7 @@ def sweep(limit=300, depth=0.50, gray=0.15, points=20, gmin=8.0, gmax=16.0,
         f"WHERE num_selected_g_fov >= {int(points)} "
         f"AND range_mag_g_fov >= {depth} AND range_mag_g_fov <= 5.0 "
         "AND range_mag_bp >= 0.25 AND range_mag_rp >= 0.25 "
-        f"AND ABS(range_mag_bp - range_mag_rp) <= {gray} "
+        f"{color}"
         f"AND median_mag_g_fov BETWEEN {gmin} AND {gmax} "
         f"AND time_duration_g_fov >= {baseline}"
     )

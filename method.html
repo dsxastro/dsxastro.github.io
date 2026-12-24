@@ -183,6 +183,52 @@ summary{cursor:pointer;font-weight:600}
 <p class="small" style="margin:10px 0 0">The per-object breakdown: which specific epochs were used, the fit residuals, the raw index of the ten checks for a given record. The thresholds above are public, so the filter can be checked and challenged; the intermediate numbers stay internal until the maintainer can share a full screening report per record. Every record page already shows what matters: depth with its uncertainty, duration, number of independent events, the score and the tier.</p></details>
 </section>
 
+<section class="card" id="gaia">
+<h2>A second survey, measured first: Gaia</h2>
+<p>Before any light curve is fitted, every candidate is cross-matched against <strong>Gaia DR3</strong> (ESA/DPAC) within 1.8 arcsec of the submitted position. Gaia covers the whole sky and its variability tables reach G&nbsp;=&nbsp;8 to 16 — the range where the ZTF public light curves are either saturated (brighter than 13.5) or absent (south of Dec&nbsp;&minus;31&deg;).</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>#</th><th>Gaia criterion</th><th>Threshold</th></tr></thead>
+<tbody>
+<tr><td class="n">G1</td><td>Dip depth in G</td><td>&ge; 0.50 mag</td></tr>
+<tr><td class="n">G2</td><td>Number of Gaia transits</td><td>&ge; 20</td></tr>
+<tr><td class="n">G3</td><td>Time baseline</td><td>&ge; 500 days</td></tr>
+<tr><td class="n">G4</td><td>Dip present in the blue photometer</td><td>&ge; 0.25 mag</td></tr>
+<tr><td class="n">G5</td><td>Dip present in the red photometer</td><td>&ge; 0.25 mag</td></tr>
+<tr><td class="n">G6</td><td>Astrometry usable</td><td>ruwe &lt; 3.0</td></tr>
+</tbody></table>
+<p style="margin-top:16px">Gaia is a <strong>pre-screen</strong>, never a verdict. It answers six questions cheaply, for the whole sky, before the more expensive ZTF fit. It cannot replace the ten criteria, for a precise reason.</p>
+<p class="callout" style="background:var(--soft);border-left:4px solid var(--blue);padding:14px 18px;border-radius:8px"><strong>Why Gaia cannot test achromaticity.</strong> The Gaia variability summary publishes only the minimum and maximum of each band over 34 months. The blue and red extremes are taken at <em>different transits</em>, so their difference is not the colour of one event. The achromatic test requires simultaneous bands — ZTF delivers g, r and i within minutes of each other, Gaia does not. Criterion 6 therefore stays ZTF-only, and no achromatic claim is ever made from Gaia.</p>
+<p>The six Gaia criteria were calibrated on real archetypes before publication. <strong>MV Lyr</strong> scores 6/6 and <strong>UX Ori</strong> scores 6/6. Two thresholds were changed because the first version rejected them:</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>Rejected</th><th>First threshold</th><th>Measured</th><th>Now</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>MV Lyr</td><td>colour difference &le; 0.15 mag</td><td>0.92 mag</td><td><strong>criterion removed</strong></td><td>BP and RP extremes are not contemporaneous — the test was measuring two different events</td></tr>
+<tr><td>UX Ori</td><td>ruwe &lt; 1.4</td><td>1.64</td><td><strong>ruwe &lt; 3.0</strong></td><td>young stars carry a disc or a companion; 1.4 excluded the very class this catalogue targets</td></tr>
+</tbody></table>
+<h3 style="margin-top:22px">What happens when the two surveys disagree</h3>
+<p>Every candidate ends in exactly one measurement state. These are pipeline states, not record badges: they live in the review page, never in <code>catalogue.csv</code>.</p>
+<table class="rows" style="margin-top:14px">
+<thead><tr><th>State</th><th>Condition</th><th>Consequence</th></tr></thead>
+<tbody>
+<tr><td><span class="pill">verified</span></td><td>ZTF and Gaia both pass</td><td>normal publication path</td></tr>
+<tr><td><span class="pill">measured</span></td><td>ZTF measured, score below the threshold</td><td>recorded, listed, not surfaced</td></tr>
+<tr><td><span class="pill">gaia-only</span></td><td>ZTF unavailable, Gaia passes</td><td><strong>human review — never a rejection</strong></td></tr>
+<tr><td><span class="pill">contested</span></td><td>the two surveys contradict each other</td><td>human decision, stated on the record</td></tr>
+<tr><td><span class="pill">unmeasured</span></td><td>neither survey could measure</td><td>recorded with an empty score</td></tr>
+</tbody></table>
+<p style="margin-top:16px"><strong>No candidate is ever rejected because a telescope could not see it.</strong> The 7/10 threshold decides whether a record is <em>surfaced</em>; it never decides whether a record <em>exists</em>.</p>
+<table class="rows" style="margin-top:16px">
+<thead><tr><th></th><th>ZTF</th><th>Gaia DR3</th></tr></thead>
+<tbody>
+<tr><td>Sky coverage</td><td>76 % (Dec &gt; &minus;31&deg;)</td><td><strong>100 %</strong></td></tr>
+<tr><td>Useful magnitudes</td><td>13.5 – 20.6</td><td><strong>8 – 16</strong></td></tr>
+<tr><td>Simultaneous bands</td><td>g, r, i</td><td>no</td></tr>
+<tr><td>Cadence</td><td>3 days</td><td>30 – 60 days</td></tr>
+<tr><td>Criteria measured</td><td><strong>10 / 10</strong></td><td>6 / 10</td></tr>
+</tbody></table>
+<p class="small" style="margin-top:14px">Consequence, stated plainly: a record measured by Gaia only carries no score out of ten and no achromatic claim. Its review page says so.</p>
+</section>
+
 <section class="card">
 <h2>What a record shows</h2>
 <div class="kv">
@@ -327,7 +373,7 @@ summary{cursor:pointer;font-weight:600}
 
 <section class="card">
 <h2>Sources and independence</h2>
-<p class="small">Photometry: public ZTF light curves, retrieved through the NASA/IPAC Infrared Science Archive with the standard artefact mask. Astrometry and candidate selection: public Gaia catalogues and VSX for literature cross-matching. DSX is an independent project and is not affiliated with ZTF, Gaia, IRSA or VSX.</p>
+<p class="small">Photometry: public ZTF light curves, retrieved through the NASA/IPAC Infrared Science Archive with the standard artefact mask. Pre-screening and whole-sky coverage: <strong>Gaia DR3</strong> (ESA/DPAC), queried through the ESA Gaia Archive TAP service — see <a href="./method.html#gaia">the Gaia section</a>. Literature cross-matching: VSX. DSX is an independent project and is not affiliated with ZTF, Gaia, ESA, IRSA or VSX.</p>
 <p class="small">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p>
 </section>
 </main>

@@ -1,3 +1,30 @@
+## v2.2 — 2026-12-24
+Critères Gaia recalibrés sur trois archétypes réels, avant publication des données.
+
+- **Le critère de couleur est retiré.** `range_mag_bp` et `range_mag_rp` sont des minima/maxima
+  sur 34 mois, pris à des **transits différents** : leur différence n'est pas la couleur d'un
+  même événement. Mesuré sur les vrais candidats à poussière, ce critère les rejetait tous —
+  MV Lyr 0,922 mag · UX Ori 0,602 · WW Vul 0,546. Gaia note désormais **6 critères sur 10**,
+  et **le test achromatique reste ZTF-only** (critère 6, bandes g/r/i simultanées).
+- **Seuil `ruwe` relevé de 1,4 à 3,0.** UX Ori mesurait 1,64 et était rejetée : les étoiles
+  jeunes portent un disque ou un compagnon. À 1,4, Gaia excluait la classe même que le
+  catalogue cible.
+- **Plage utile corrigée : G 8 → 16**, pas 3 → 16. Gaia publie la photométrie des étoiles
+  brillantes mais pas leur variabilité (saturation BP/RP) : R CrB et VY Scl n'ont aucune
+  entrée dans `vari_summary`.
+- **Validation sur archétypes :** MV Lyr **6/6** · UX Ori **6/6** → `gaia_ok = true`.
+- **Cache versionné** (`CACHE_VERSION = v2.2-6crit`) : une entrée calculée avec d'anciens
+  critères n'est plus resservie. Sans cela, `gaia_max_score` restait à 7 sur des mesures
+  faites avant le changement de seuils. Une entrée est aussi ignorée si sa note maximale
+  ne correspond plus au jeu de critères courant.
+- `sweep()` : filtre de couleur **désactivé par défaut** (`gray=None`) — il rejetait les
+  trois archétypes. 200 candidats produits le 24/12 : 45 % invisibles pour ZTF (Dec < −31°),
+  32 % trop brillants (G < 13,5).
+
+- **Site mis à jour** : `method.html` gagne une section Gaia (`#gaia`) avec les 6 critères,
+  les deux seuils corrigés et le tableau de ce que Gaia ne sait pas faire ; `index.html`
+  nomme les deux relevés.
+
 ## v2.1 — 2026-12-24
 Gaia passe en premier dans la cascade de mesure.
 

@@ -5,7 +5,7 @@
 ```
 candidat
    │
-   ├─ 1. GAIA  (tout le ciel, G 3→16, sans token) ── 7 critères, note /7
+   ├─ 1. GAIA  (tout le ciel, G 3→16, sans token) ── 6 critères, note /6
    │      └─ si Gaia est en panne : on continue quand même (jamais bloquant)
    │
    ├─ 2. ZTF   (10 critères) ── seule source du score 7/10 + veto
@@ -97,17 +97,17 @@ Ce que tu verras en plus sur chaque carte candidat : un **badge** et une ligne *
 
 | | Gaia | ZTF |
 |---|---|---|
-| Critères notés | **7 / 10** | **10 / 10** |
+| Critères notés | **6 / 10** | **10 / 10** |
 | Durée d'un dip | ❌ impossible | ✅ |
 | Nombre d'événements | ❌ impossible | ✅ |
 | Test de périodicité (FAP) | ❌ impossible | ✅ |
 | Ciel | **100 %** | 76 % |
-| Magnitudes | **3 → 16** | 13,5 → 20,6 |
+| Magnitudes | **8 → 16** | 13,5 → 20,6 |
 | Cadence | 30–60 j | 3 j |
 
 **Pourquoi Gaia ne peut pas tout noter :** `gaiadr3.vari_summary` ne donne que le **min et le max** par bande. Les époques individuelles ne sont pas publiées dans le TAP DR3 (vérifié : il n'existe que `vari_epoch_radial_velocity`). Donc Gaia sait qu'un dip existe et qu'il est gris — pas quand il dure.
 
-**Conséquence à assumer :** un objet `gaia-only` n'a **pas** de score /10. Sa fiche affiche « Gaia, 7 critères sur 7, ZTF indisponible ». Ce n'est pas un record validé DSX, et le badge le dit.
+**Conséquence à assumer :** un objet `gaia-only` n'a **pas** de score /10. Sa fiche affiche « Gaia, 6 critères sur 6, ZTF indisponible ». Ce n'est pas un record validé DSX, et le badge le dit.
 
 ---
 

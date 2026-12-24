@@ -3,7 +3,7 @@ DISCO repository package manifest
 SHA-256 (payload files):
 5363815bcb60b54816b40b44d5040e94e02009b400724a20b47fd8648f846429  verify.py
 057f90bed006c24680825e693a1e71cb7b99f1b18f594c2562688326537add3a  asas_sn.py
-2718d5d0e7c04f968ea800bd4bb642c04594e340233134190547a9e04513fb2a  gaia_stage.py
+93a3ab48b1ce1c7b5b8919d0d2445a5887ec4d1b1d9a1b36def181d980eb7701  gaia_stage.py
 2dad8b15b30e59d8df7a76fc7e09f62bb6d9bd75a525ec500a9f4b62ec2fb00b  batch_verify.py
 0e41470d2479d7cd9baf0831af7c24421bf20db21d2ae8a53f99646db3e6c6fe  catalogue.csv
 c242c51ffd46a6632f6b0b001a0fa81c9dec315006e52dad088f5ef6b7b8b7db  decisions.csv
@@ -13,7 +13,7 @@ Total archive file count: 7 (6 payload files plus MANIFEST.txt).
 OVERWRITES
 - verify.py            (unchanged in v2.1)
 - asas_sn.py           (unchanged in v2.1)
-- gaia_stage.py        (NEW in v2.1 — Gaia DR3 measurement stage)
+- gaia_stage.py        (NEW in v2.1, criteria fixed in v2.2 — 6 Gaia criteria)
 - batch_verify.py      (updated in v2.1 — Gaia runs before ZTF, badge added)
 - catalogue.csv        (header-only; preserve as supplied)
 - decisions.csv        (header-only; preserve as supplied)
