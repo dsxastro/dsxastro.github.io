@@ -3,6 +3,21 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.7 — 2026-12-24
+Publication en lot et propositions de type.
+
+**Code (`Code.gs`)**
+- **`importerLot('lot.csv')`** : importe un CSV déposé dans le Drive. Colonnes `ra`, `dec`, `submitted_by`, `consent` obligatoires ; `email`, `notes`, `source`, `literature_discoverer` facultatifs (noms tolérants aux accents et à la casse). Validation ligne par ligne : coordonnées, nom obligatoire, **consentement obligatoire**, doublon **contre le catalogue** et **à l'intérieur du lot**. Import **idempotent** : relancer ne crée pas de doublon. Chaque ligne entre dans la file en `queued` et suit le circuit normal (le robot la mesure).
+- **`accepterLot([...])`** : publie N candidats en **un seul commit** (un GET, N lignes, un PUT) au lieu de N commits. Tout est validé avant d'écrire : une ligne en doublon est écartée, les autres passent. Numérotation `DSX-YYYY-NNNN` continue. Mails : 40 immédiats, le reste part par tranches de 5 min via `Delivery`.
+- **Bouton « Publier les N candidats d'un coup »** dans le portail (confirmation demandée) → `handleAcceptAll_`.
+- **`proposerType_(record, type, proposeur, raison, base)`** + feuille `TypeProposals` + `onFormSubmitType` (formulaire Google facultatif) : les propositions de type sont listées, avec **Approuver / Refuser**.
+- **Page `?page=types`** : liste des propositions en attente, formulaire pour saisir une proposition reçue par mail, historique des traitées.
+- L'approbation écrit le type dans `catalogue.csv`, crédite le proposeur dans **`class_by`** (« Type proposed by ») et laisse le découvreur intact.
+- `catalogueRowFrom_` : une seule définition des 20 colonnes, partagée par l'acceptation unitaire et l'acceptation en lot.
+
+**Site**
+- `report.html` liste les **six types officiels** et rappelle que le proposeur est crédité comme *Type proposed by*, le découvreur restant celui qui a trouvé l'objet.
+
 ## v1.6 — 2026-12-23
 - **Licences explicites** : `LICENSE` (MIT pour le code du site) et `LICENSE-DATA` (CC BY 4.0 pour `catalogue.csv`). GitHub affiche enfin une licence au lieu de « none ».
 - **Le portail ne masque plus les erreurs** : au lieu de « Action non terminée », il affiche la cause technique réelle (jeton expiré, en-tête de `catalogue.csv` modifié, quota API) et rappelle que **rien n'a été écrit**.
