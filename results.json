@@ -1,3 +1,300 @@
 {
-  "results": []
+  "results": [
+    {
+      "seq": "DSX-2026-0004",
+      "status": "review",
+      "reason": "ZTF and Gaia disagree: Gaia 6/6 with depth 1.04 mag, ZTF score 1/10 over 1644 g points; human decision required.",
+      "measured_values": {
+        "criterion_1_dip": false,
+        "criterion_2_achromatic": true,
+        "criterion_3_duration": false,
+        "criterion_4_non_periodic": true,
+        "criterion_5_repeated": false,
+        "source": "varchive",
+        "source_reason": "varchive_ok",
+        "ztf_errors": [],
+        "ztf_points": {
+          "g": 0,
+          "r": 0
+        },
+        "ztf_saturated": {
+          "g": false,
+          "r": false
+        },
+        "measurement_failed": false,
+        "object": "DSX J180049.2-300944",
+        "band_points": {
+          "V": 501,
+          "g": 1644
+        },
+        "band_median_err": {
+          "V": 0.17989922,
+          "g": 0.193643235
+        },
+        "band_median_mag": {
+          "V": 15.280867,
+          "g": 16.0411225
+        },
+        "band_saturated": {
+          "g": false,
+          "r": false
+        },
+        "varchive_attempts": 2,
+        "band_discard_reason": {
+          "V": "",
+          "g": ""
+        },
+        "band_candidate_points": {
+          "V": 0,
+          "g": 0
+        },
+        "band_candidate_runs": {
+          "V": 0,
+          "g": 0
+        },
+        "band_depth": {
+          "V": 0.0,
+          "g": 0.0
+        },
+        "band_duration": {
+          "V": 0.0,
+          "g": 0.0
+        },
+        "band_fap": {
+          "V": 1.0,
+          "g": 1.0
+        },
+        "band_labels": [
+          "V",
+          "g"
+        ],
+        "color_details": [],
+        "resolved_name": "Gaia DR3 4050219684150703744",
+        "separation_arcsec": 0.15110664778795949,
+        "varchive_epochs": {
+          "V": 501,
+          "g": 1644
+        },
+        "g_points": 1644,
+        "g_median": 16.09039,
+        "g_sigma": 0.11404900499999887,
+        "g_threshold": 0.5,
+        "g_episodes": 0,
+        "g_median_mag_err": 0.193643235,
+        "g_max_depth": 0.0,
+        "g_max_duration_days": 0.0,
+        "g_false_alarm_probability": 1.0,
+        "g_periodicity": {
+          "state": "non_periodic",
+          "period_days": 0.27004,
+          "fap": 1.0,
+          "peak_power": 0.012112,
+          "n": 800,
+          "baseline_days": 3068.586,
+          "frequencies": 2400,
+          "period_bounds": {
+            "period_min_days": 0.05,
+            "period_max_days": 500.0
+          },
+          "method": "bounded unweighted Lomb-Scargle; approximate analytic FAP"
+        },
+        "g_pre_clip_median": 16.0411225,
+        "g_pre_clip_sigma": 0.15358772309999819,
+        "g_pre_clip_mad": 0.10359349999999878,
+        "g_post_clip_mad": 0.07692499999999924,
+        "g_m_q": 15.92668875,
+        "g_quiet_center": 16.09039,
+        "g_sigma_q": 0.11404900499999887,
+        "g_isolated_points": 0,
+        "g_candidate_runs": 0,
+        "g_longest_candidate_run_points": 0,
+        "g_longest_candidate_run_days": 0.0,
+        "V_points": 501,
+        "V_median": 15.323852500000001,
+        "V_sigma": 0.0968908752000011,
+        "V_threshold": 0.5,
+        "V_episodes": 0,
+        "V_median_mag_err": 0.17989922,
+        "V_max_depth": 0.0,
+        "V_max_duration_days": 0.0,
+        "V_false_alarm_probability": 1.0,
+        "V_periodicity": {
+          "state": "non_periodic",
+          "period_days": 0.05275,
+          "fap": 1.0,
+          "peak_power": 0.027793,
+          "n": 501,
+          "baseline_days": 926.745,
+          "frequencies": 2400,
+          "period_bounds": {
+            "period_min_days": 0.05,
+            "period_max_days": 308.91509939171374
+          },
+          "method": "bounded unweighted Lomb-Scargle; approximate analytic FAP"
+        },
+        "V_pre_clip_median": 15.280867,
+        "V_pre_clip_sigma": 0.1294710102000002,
+        "V_pre_clip_mad": 0.08732700000000015,
+        "V_post_clip_mad": 0.06535200000000074,
+        "V_m_q": 15.184407,
+        "V_quiet_center": 15.323852500000001,
+        "V_sigma_q": 0.0968908752000011,
+        "V_isolated_points": 0,
+        "V_candidate_runs": 0,
+        "V_longest_candidate_run_points": 0,
+        "V_longest_candidate_run_days": 0.0,
+        "stage1_criteria": [
+          {
+            "id": 1,
+            "name": "Dip depth (VETO)",
+            "pass": false,
+            "measured": 0.0,
+            "threshold": "maximum dip depth >= 0.50 mag"
+          },
+          {
+            "id": 2,
+            "name": "Event duration (VETO)",
+            "pass": false,
+            "measured": 0.0,
+            "threshold": "maximum event duration > 1.00 day"
+          },
+          {
+            "id": 3,
+            "name": "Non-periodic (VETO)",
+            "pass": false,
+            "measured": {
+              "g": 1.0,
+              "r": "not_evaluable — Non-periodic (VETO) not measured"
+            },
+            "threshold": "both band FAP values >= 0.01"
+          },
+          {
+            "id": 4,
+            "name": "Repeated events",
+            "pass": false,
+            "measured": {
+              "g": 0,
+              "r": 0
+            },
+            "threshold": "at least 2 events total and at least 1 in each band"
+          },
+          {
+            "id": 5,
+            "name": "Usable cadence",
+            "pass": false,
+            "measured": {
+              "V": 501,
+              "g": 1644
+            },
+            "threshold": "at least 10 valid points in both g and r"
+          },
+          {
+            "id": 6,
+            "name": "Achromatic paired event",
+            "pass": false,
+            "measured": [],
+            "threshold": "at least one contemporaneous pair; amplitude difference <= 0.10 mag"
+          },
+          {
+            "id": 7,
+            "name": "Photometric precision",
+            "pass": false,
+            "measured": {
+              "V": 0.17989922,
+              "g": 0.193643235
+            },
+            "threshold": "median magnitude error <= 0.10 mag in both g and r"
+          },
+          {
+            "id": 8,
+            "name": "Unsaturated measurements",
+            "pass": true,
+            "measured": {
+              "g": false,
+              "r": false
+            },
+            "threshold": "neither g nor r band flagged saturated"
+          },
+          {
+            "id": 9,
+            "name": "Complete ZTF retrieval",
+            "pass": false,
+            "measured": [],
+            "threshold": "no ZTF band retrieval errors"
+          },
+          {
+            "id": 10,
+            "name": "Period-search coverage",
+            "pass": false,
+            "measured": {
+              "V": 501,
+              "g": 1644
+            },
+            "threshold": "at least 20 valid points in both g and r"
+          }
+        ],
+        "stage1_score": 1,
+        "stage1_max_score": 10,
+        "stage1_veto_pass": false,
+        "stage1_candidate": false,
+        "dip_depth": 0.0,
+        "dip_duration": 0.0,
+        "gaia_source_id": "4050219684150703744",
+        "id": "DSX J180049.2-300944",
+        "submitted_by": "mokri abdeljalil",
+        "ra": 270.2049,
+        "dec": -30.1623,
+        "gaia_status": "ok",
+        "gaia_reason": "dip confirmé par Gaia (6 critères, sans test de couleur)",
+        "gaia_ok": true,
+        "gaia_g": 14.325312,
+        "gaia_ruwe": 0.8195041,
+        "gaia_n_points": 37.0,
+        "gaia_range_g": 1.0424433,
+        "gaia_range_bp": 1.4963578,
+        "gaia_range_rp": 0.96927637,
+        "gaia_gray": 0.52708143,
+        "gaia_baseline_days": 967.8159,
+        "gaia_median_g": 14.378442,
+        "gaia_criteria": [
+          {
+            "id": "G1",
+            "name": "Gaia dip depth >= 0.50 mag",
+            "pass": true
+          },
+          {
+            "id": "G2",
+            "name": "At least 20 Gaia transits",
+            "pass": true
+          },
+          {
+            "id": "G3",
+            "name": "Baseline >= 500 days",
+            "pass": true
+          },
+          {
+            "id": "G4",
+            "name": "Dip seen in BP (>= 0.25 mag)",
+            "pass": true
+          },
+          {
+            "id": "G5",
+            "name": "Dip seen in RP (>= 0.25 mag)",
+            "pass": true
+          },
+          {
+            "id": "G6",
+            "name": "Astrometry usable (ruwe < 3.0)",
+            "pass": true
+          }
+        ],
+        "gaia_score": 6,
+        "gaia_max_score": 6,
+        "badge": "contested",
+        "stage1_reason": "ZTF and Gaia disagree: Gaia 6/6 with depth 1.04 mag, ZTF score 1/10 over 1644 g points; human decision required.",
+        "baseline_days": "not_evaluable — not provided by analysis",
+        "median_mag": "not_evaluable — not provided by analysis"
+      }
+    }
+  ]
 }
