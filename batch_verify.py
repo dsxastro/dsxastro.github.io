@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from verify import AUTO_ACCEPT, verdict
+import gaia_stage
 
 CATALOGUE_HEADER=['seq','id','ra','dec','dip_depth','dip_duration','wise_excess','submitted_by','literature_discoverer','date','status']
 DECISION_HEADER=['seq','status','reason','measured_values']
@@ -175,6 +176,13 @@ def stage1_score(analysis):
 def verify_item(item):
     seq=str(item['seq'])
     last_error=None
+    # ÉTAGE 1 — Gaia d'abord : rapide, tout le ciel, brillant, sans token.
+    # Jamais bloquant : si Gaia est indisponible, la cascade continue vers ZTF.
+    try:
+        gaia=gaia_stage.measure(item.get('ra'),item.get('dec'),item.get('gaia_source_id',''))
+    except Exception as exc:                                   # noqa: BLE001
+        gaia={'gaia_ok':False,'gaia_status':'unavailable','gaia_score':0,'gaia_max_score':7,
+              'gaia_reason':'gaia_stage: '+str(exc)[:120],'gaia_criteria':[]}
     for attempt in range(2):
         try:
             analysis=verdict(float(item['ra']),float(item['dec']))
@@ -191,6 +199,14 @@ def verify_item(item):
                 status='review' if measured['stage1_candidate'] else 'rejected'
                 reason=('Stage 1 review candidate: score '+str(score)+'/10; human decision required.' if status=='review' else
                         ('Veto failed: '+', '.join(failed_veto) if not veto_pass else f'Stage 1 score below {SCORE_THRESHOLD}/10.'))
+            # ÉTAGE 2 — ZTF a parlé : on fusionne Gaia et on pose UN badge.
+            measured.update(gaia_stage.merge_fields(gaia))
+            ztf_failed=bool(measured.get('measurement_failed'))
+            measured['badge']=gaia_stage.badge(gaia,score,veto_pass,ztf_failed)
+            if ztf_failed and gaia.get('gaia_ok'):
+                # Gaia confirme, ZTF n'a pas pu mesurer : revue humaine, jamais un rejet.
+                status='review'
+                reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/7 criteria; human decision required.'
             measured['stage1_reason']=reason
             ensure_contract(measured,'not provided by analysis')
             return {'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
@@ -207,9 +223,17 @@ def verify_item(item):
                                     'measurement_failed':True,
                                     'id':item.get('id',''),'submitted_by':item.get('submitted_by',''),
                                     'ra':item.get('ra',''),'dec':item.get('dec','')})
+    measured.update(gaia_stage.merge_fields(gaia))
+    ztf_failed=True
+    measured['badge']=gaia_stage.badge(gaia,0,False,ztf_failed)
+    status=gaia_stage.resolve_status(gaia,ztf_failed,'retry')
+    if status=='review':
+        reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/7 criteria; human decision required.'
+    measured['stage1_reason']=reason
     return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
-            'submitted_by':item.get('submitted_by',''),'status':'retry',
-            'reason':'Measurement unavailable, candidate re-queued: '+reason,'measured_values':measured}
+            'submitted_by':item.get('submitted_by',''),'status':status,
+            'reason':('Measurement unavailable, candidate re-queued: '+reason) if status=='retry' else reason,
+            'measured_values':measured}
 
 
 def max_numeric(a,b):

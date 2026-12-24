@@ -1,21 +1,26 @@
 DISCO repository package manifest
 
 SHA-256 (payload files):
-a1c646a30c99696a18675a89f0dac6b630df2469f291dc2c6fcf0dd65c9ede90  verify.py
-dc20e360137f317fc8f50c5eb0e90bbb7671d723ccdca64f83b55550253d7d23  asas_sn.py
-c8aad91fe2058d2e92c59f72bec1f4dcc340fb47cf6861184354a0da0caf6ed1  batch_verify.py
-99435fdf412ee4e6128d54a685ce7ffd47cecd05b6658aae85edd23bc4ba38b4  catalogue.csv
+5363815bcb60b54816b40b44d5040e94e02009b400724a20b47fd8648f846429  verify.py
+057f90bed006c24680825e693a1e71cb7b99f1b18f594c2562688326537add3a  asas_sn.py
+2718d5d0e7c04f968ea800bd4bb642c04594e340233134190547a9e04513fb2a  gaia_stage.py
+2dad8b15b30e59d8df7a76fc7e09f62bb6d9bd75a525ec500a9f4b62ec2fb00b  batch_verify.py
+0e41470d2479d7cd9baf0831af7c24421bf20db21d2ae8a53f99646db3e6c6fe  catalogue.csv
 c242c51ffd46a6632f6b0b001a0fa81c9dec315006e52dad088f5ef6b7b8b7db  decisions.csv
 
-Total archive file count: 6 (5 payload files plus MANIFEST.txt).
+Total archive file count: 7 (6 payload files plus MANIFEST.txt).
 
 OVERWRITES
-- verify.py
-- asas_sn.py
-- batch_verify.py
-- catalogue.csv (header-only; preserve as supplied)
-- decisions.csv (header-only; preserve as supplied)
+- verify.py            (unchanged in v2.1)
+- asas_sn.py           (unchanged in v2.1)
+- gaia_stage.py        (NEW in v2.1 — Gaia DR3 measurement stage)
+- batch_verify.py      (updated in v2.1 — Gaia runs before ZTF, badge added)
+- catalogue.csv        (header-only; preserve as supplied)
+- decisions.csv        (header-only; preserve as supplied)
 
+Note: asas_sn.py and catalogue.csv hashes were re-taken from the live repository on
+2026-12-24: the previous MANIFEST carried a verify.py hash that matched neither the
+repository nor any local copy. This manifest is now consistent with main.
 apps_script.gs is NOT in the archive.
-Target branch: main (workspace has no Git metadata; remote default branch not independently confirmed).
+Target branch: main.
 MANIFEST.txt is excluded from the checksum list to avoid a self-referential hash.

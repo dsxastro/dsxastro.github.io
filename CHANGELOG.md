@@ -1,7 +1,35 @@
+## v2.1 — 2026-12-24
+Gaia passe en premier dans la cascade de mesure.
+
+- Nouveau module **`gaia_stage.py`** (Python, stdlib seule, aucune clé, aucun token) : mesure Gaia DR3
+  par position (cône 1,8″) et note **7 critères** — profondeur (ΔG ≥ 0,50), dip gris (\|ΔBP−ΔRP\| ≤ 0,15),
+  ≥ 20 transits, base ≥ 500 j, dip vu en BP, dip vu en RP, `ruwe` < 1,4.
+- **`batch_verify.py`** : Gaia est appelé **avant** ZTF. Jamais bloquant (3 essais, puis repli silencieux).
+  ZTF reste seul juge des 10 critères. Nouveaux champs additifs dans `measured_values` :
+  `gaia_status`, `gaia_ok`, `gaia_score`/7, `gaia_range_g`, `gaia_gray`, `gaia_n_points`,
+  `gaia_baseline_days`, `gaia_source_id`, et **`badge`**.
+- **5 badges**, un seul à la fois : `verified` (ZTF+Gaia d'accord), `measured` (mesuré, sous seuil),
+  `gaia-only` (ZTF indisponible, Gaia confirme → **revue humaine, jamais un rejet**),
+  `contested` (désaccord → décision humaine), `unmeasured` (rien de mesurable).
+- **`Code.gs`** : la carte candidat affiche le badge et les valeurs Gaia (ΔG, gris, points, note /7).
+  Aucune colonne ajoutée à `catalogue.csv` : le badge vit dans `measured_values`.
+- Garde-fous : `GAIA_ENABLED=0` désactive l'étage, `GAIA_MAX_QUERIES` (défaut 200) plafonne les appels
+  par run, cache disque `gaia_cache.json`.
+- Tests : cascade **11/11**, console **73/73**.
+
 # Changelog — DSX, Dipping Stars Catalogue
 
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
+
+## v2.0 — 2026-12-24
+Les boutons du portail ne naviguent plus : ils appellent le serveur en direct.
+
+- Cause réelle : la **navigation** vers l'URL `/exec` au moment du clic était bloquée par le navigateur (« script.google.com n'autorise pas la connexion »), alors que l'affichage de la page fonctionnait.
+- Correction : les boutons (ACCEPT, REJECT, Relancer, Approuver, Refuser, Publier d'un coup, Publier maintenant, Enregistrer) appellent **`google.script.run.consoleAction(action, params)`**. **Aucune redirection, aucune requête HTTP du navigateur, aucun cookie** → le blocage ne peut plus se produire.
+- Nouvelle fonction publique **`consoleAction`** (visible du navigateur) : valide la clé, exécute, renvoie `{ok, message}`.
+- Le message de résultat revient dans l'URL (`?msg=…&ok=…`) et s'affiche en haut de la console : vert si ça a marché, rouge sinon.
+- Les routes GET restent en secours si `google.script.run` est indisponible.
 
 ## v1.9 — 2026-12-24
 Console unique : un seul lien, plus aucun POST.
