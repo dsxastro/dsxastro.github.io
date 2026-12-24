@@ -3,6 +3,24 @@
 Le catalogue est versionné. Un numéro de record n'est **jamais** réutilisé, une ligne n'est **jamais** supprimée :
 une erreur devient `status: withdrawn`, avec sa raison.
 
+## v1.9 — 2026-12-24
+Console unique : un seul lien, plus aucun POST.
+
+- **`?page=console&key=…`** remplace les deux pages précédentes (`?page=validation` et `?page=types` y mènent désormais aussi). Une seule adresse, quatre sections : **Décider**, **Types**, **Ajouter un objet**, **Journal**.
+- Tous les boutons sont des formulaires **GET** : le blocage « script.google.com n'autorise pas la connexion » ne peut plus se produire.
+- **Décider** : score, veto, profondeur, durée, magnitude → ACCEPT / REJECT / Relancer, plus « Publier les N d'un coup ».
+- **Types** : approuver ou refuser une proposition, et en enregistrer une reçue par mail (menu des six types officiels).
+- **Ajouter un objet — publication directe** : écrit le record immédiatement, **sans file, sans score, sans attente**. Le contrôle de doublon (10″) reste actif ; la case « forcer » exige une raison. Mail automatique au soumetteur si une adresse est fournie.
+- **Journal** : les 8 dernières actions (onglet `DecisionsLog`).
+- Verrous non imbriqués : `accepterLot` et `ajouterObjetDirect_` prennent leur propre verrou, la console ne double jamais le verrou.
+
+## v1.8 — 2026-12-24
+Correctif : les boutons du portail ne fonctionnaient pas (« script.google.com n'autorise pas la connexion »).
+
+- Cause : Apps Script refuse le **POST** d'un formulaire HTML servi par une web app publique.
+- Correction : les **12 formulaires du portail passent en GET** (`method="get"`), et `doGet` route les actions via `routeValidationGet_` (login, accept, reject, retry, accept_all, type_approve, type_reject, type_add). Les mêmes fonctions sont appelées, avec la même clé de sécurité ; `doPost` reste en place pour le robot GitHub.
+- Après une action, la page de résultat affiche la confirmation en vert : *« Approuvé : DSX-2026-0014 est maintenant « VY Scl low state », crédité à … »*.
+
 ## v1.7 — 2026-12-24
 Publication en lot et propositions de type.
 
