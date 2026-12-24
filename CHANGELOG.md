@@ -1,3 +1,19 @@
+## v2.3 — 2026-12-24
+Correctif bloquant : le workflow échouait à la fin de **chaque** run.
+
+- **Symptôme** : `ValueError: catalogue.csv header must be ['seq','id',...11 colonnes]`.
+- **Cause** : `catalogue.csv` est en **v2 (20 colonnes)** ; `read_csv()` exigeait l'**égalité
+  stricte** avec l'ancien contrat v1 (11 colonnes). Le contrôle se faisait dans
+  `merge_outputs()`, donc **après** les mesures : le run travaillait, puis mourrait sans
+  écrire `decisions.csv`. Aucune décision n'a jamais été enregistrée par cette voie.
+- **Correctif** : `read_csv()` vérifie désormais que les colonnes attendues sont **présentes**
+  (sous-ensemble), pas que la liste est identique. Le format v1 (11 col.) et le format
+  v2 (20 col.) sont acceptés. Une colonne réellement manquante reste une erreur explicite,
+  avec le nom de la colonne dans le message.
+- **Vérifié** : reproduction de la panne avec le `catalogue.csv` réel du dépôt, puis
+  succès après correctif ; un fichier bidon est toujours refusé ; le format v1 passe encore.
+- `catalogue.csv` reste **en lecture seule** : le workflow ne l'écrit toujours pas.
+
 ## v2.2 — 2026-12-24
 Critères Gaia recalibrés sur trois archétypes réels, avant publication des données.
 

@@ -86,11 +86,22 @@ def empty_measured(reason,extra=None):
 
 
 def read_csv(path, expected=None):
+    """Lit un CSV. `expected` = colonnes MINIMALES requises, pas une liste exacte.
+
+    catalogue.csv est en v2 (20 colonnes) alors que le contrat de ce script date
+    de la v1 (11 colonnes). Exiger l'égalité stricte faisait planter tout le run :
+    'catalogue.csv header must be [...]' (panne du 24/12, avant toute mesure).
+    Tout fichier qui CONTIENT les colonnes attendues est accepté ; une colonne
+    manquante reste une erreur explicite.
+    """
     p=Path(path)
     if not p.exists(): return []
     with p.open(newline='',encoding='utf-8-sig') as f:
         reader=csv.DictReader(f)
-        if expected and reader.fieldnames!=expected: raise ValueError(f'{p} header must be {expected}')
+        if expected and reader.fieldnames:
+            missing=[c for c in expected if c not in reader.fieldnames]
+            if missing:
+                raise ValueError(f'{p} : colonnes manquantes {missing} (trouvées {reader.fieldnames})')
         return list(reader)
 
 
