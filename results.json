@@ -1,9 +1,9 @@
 {
   "results": [
     {
-      "seq": "DSX-2026-0002",
-      "status": "rejected",
-      "reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
+      "seq": "DSX-2026-0003",
+      "status": "review",
+      "reason": "ZTF and Gaia disagree: Gaia 6/6 with depth 0.56 mag, ZTF score 5/10 over 352 g points; human decision required.",
       "measured_values": {
         "criterion_1_dip": false,
         "criterion_2_achromatic": true,
@@ -14,26 +14,26 @@
         "source_reason": "ztf_ok",
         "ztf_errors": [],
         "ztf_points": {
-          "g": 959,
-          "r": 857
+          "g": 352,
+          "r": 814
         },
         "ztf_saturated": {
           "g": false,
           "r": false
         },
         "measurement_failed": false,
-        "object": "DSX J190637.5+034641",
+        "object": "DSX J180742.7-130204",
         "band_points": {
-          "g": 959,
-          "r": 857
+          "g": 352,
+          "r": 814
         },
         "band_median_err": {
-          "g": 0.0650017783,
-          "r": 0.0245827902
+          "g": 0.0765338689,
+          "r": 0.019818048
         },
         "band_median_mag": {
-          "g": 19.2557297,
-          "r": 16.4528351
+          "g": 19.1947403,
+          "r": 16.22011565
         },
         "band_saturated": {
           "g": false,
@@ -45,11 +45,11 @@
           "r": ""
         },
         "band_candidate_points": {
-          "g": 1,
+          "g": 0,
           "r": 0
         },
         "band_candidate_runs": {
-          "g": 1,
+          "g": 0,
           "r": 0
         },
         "band_depth": {
@@ -61,30 +61,30 @@
           "r": 0.0
         },
         "band_fap": {
-          "g": 0.0,
-          "r": 1.0
+          "g": 0.163053,
+          "r": 1.3e-05
         },
         "band_labels": [
           "g",
           "r"
         ],
         "color_details": [],
-        "g_points": 959,
-        "g_median": 19.6556349,
-        "g_sigma": 0.43411232235000025,
+        "g_points": 352,
+        "g_median": 19.271534,
+        "g_sigma": 0.15184344419999865,
         "g_threshold": 0.5,
         "g_episodes": 0,
-        "g_median_mag_err": 0.0650017783,
+        "g_median_mag_err": 0.0765338689,
         "g_max_depth": 0.0,
         "g_max_duration_days": 0.0,
-        "g_false_alarm_probability": 0.0,
+        "g_false_alarm_probability": 0.163053,
         "g_periodicity": {
           "state": "non_periodic",
-          "period_days": 0.49934,
-          "fap": 0.0,
-          "peak_power": 0.090607,
-          "n": 800,
-          "baseline_days": 2726.67,
+          "period_days": 0.50143,
+          "fap": 0.163053,
+          "peak_power": 0.072432,
+          "n": 352,
+          "baseline_days": 2745.647,
           "frequencies": 2400,
           "period_bounds": {
             "period_min_days": 0.05,
@@ -92,33 +92,33 @@
           },
           "method": "bounded unweighted Lomb-Scargle; approximate analytic FAP"
         },
-        "g_pre_clip_median": 19.2557297,
-        "g_pre_clip_sigma": 0.2568324288599983,
-        "g_pre_clip_mad": 0.17323109999999886,
-        "g_post_clip_mad": 0.29280475000000017,
-        "g_m_q": 19.160592100000002,
-        "g_quiet_center": 19.6556349,
-        "g_sigma_q": 0.43411232235000025,
-        "g_isolated_points": 1,
-        "g_candidate_runs": 1,
-        "g_longest_candidate_run_points": 1,
+        "g_pre_clip_median": 19.1947403,
+        "g_pre_clip_sigma": 0.18134340356999895,
+        "g_pre_clip_mad": 0.1223144499999993,
+        "g_post_clip_mad": 0.10241699999999909,
+        "g_m_q": 19.096969625,
+        "g_quiet_center": 19.271534,
+        "g_sigma_q": 0.15184344419999865,
+        "g_isolated_points": 0,
+        "g_candidate_runs": 0,
+        "g_longest_candidate_run_points": 0,
         "g_longest_candidate_run_days": 0.0,
-        "r_points": 857,
-        "r_median": 16.4699707,
-        "r_sigma": 0.03900142385999901,
+        "r_points": 814,
+        "r_median": 16.2484331,
+        "r_sigma": 0.0859350542399988,
         "r_threshold": 0.5,
         "r_episodes": 0,
-        "r_median_mag_err": 0.0245827902,
+        "r_median_mag_err": 0.019818048,
         "r_max_depth": 0.0,
         "r_max_duration_days": 0.0,
-        "r_false_alarm_probability": 1.0,
+        "r_false_alarm_probability": 1.3e-05,
         "r_periodicity": {
           "state": "non_periodic",
-          "period_days": 28.29343,
-          "fap": 1.0,
-          "peak_power": 0.019273,
+          "period_days": 0.50143,
+          "fap": 1.3e-05,
+          "peak_power": 0.055696,
           "n": 800,
-          "baseline_days": 2685.812,
+          "baseline_days": 2732.664,
           "frequencies": 2400,
           "period_bounds": {
             "period_min_days": 0.05,
@@ -126,13 +126,13 @@
           },
           "method": "bounded unweighted Lomb-Scargle; approximate analytic FAP"
         },
-        "r_pre_clip_median": 16.4528351,
-        "r_pre_clip_sigma": 0.05155711848000147,
-        "r_pre_clip_mad": 0.034774800000000994,
-        "r_post_clip_mad": 0.026306099999999333,
-        "r_m_q": 16.4188576,
-        "r_quiet_center": 16.4699707,
-        "r_sigma_q": 0.03900142385999901,
+        "r_pre_clip_median": 16.22011565,
+        "r_pre_clip_sigma": 0.14762996913000048,
+        "r_pre_clip_mad": 0.09957505000000033,
+        "r_post_clip_mad": 0.05796239999999919,
+        "r_m_q": 16.069102775,
+        "r_quiet_center": 16.2484331,
+        "r_sigma_q": 0.0859350542399988,
         "r_isolated_points": 0,
         "r_candidate_runs": 0,
         "r_longest_candidate_run_points": 0,
@@ -157,8 +157,8 @@
             "name": "Non-periodic (VETO)",
             "pass": false,
             "measured": {
-              "g": 0.0,
-              "r": 1.0
+              "g": 0.163053,
+              "r": 1.3e-05
             },
             "threshold": "both band FAP values >= 0.01"
           },
@@ -177,8 +177,8 @@
             "name": "Usable cadence",
             "pass": true,
             "measured": {
-              "g": 959,
-              "r": 857
+              "g": 352,
+              "r": 814
             },
             "threshold": "at least 10 valid points in both g and r"
           },
@@ -194,8 +194,8 @@
             "name": "Photometric precision",
             "pass": true,
             "measured": {
-              "g": 0.0650017783,
-              "r": 0.0245827902
+              "g": 0.0765338689,
+              "r": 0.019818048
             },
             "threshold": "median magnitude error <= 0.10 mag in both g and r"
           },
@@ -221,8 +221,8 @@
             "name": "Period-search coverage",
             "pass": true,
             "measured": {
-              "g": 959,
-              "r": 857
+              "g": 352,
+              "r": 814
             },
             "threshold": "at least 20 valid points in both g and r"
           }
@@ -233,23 +233,23 @@
         "stage1_candidate": false,
         "dip_depth": 0.0,
         "dip_duration": 0.0,
-        "gaia_source_id": "4269290405263044224",
-        "id": "DSX J190637.5+034641",
-        "submitted_by": "edz gyud",
-        "ra": 286.6564,
-        "dec": 3.778,
+        "gaia_source_id": "4147657408184048640",
+        "id": "DSX J180742.7-130204",
+        "submitted_by": "mokri djalil",
+        "ra": 271.928,
+        "dec": -13.0345,
         "gaia_status": "ok",
         "gaia_reason": "dip confirmé par Gaia (6 critères, sans test de couleur)",
         "gaia_ok": true,
-        "gaia_g": 16.315023,
-        "gaia_ruwe": 1.0381202,
-        "gaia_n_points": 20.0,
-        "gaia_range_g": 0.60171497,
-        "gaia_range_bp": 7.9980993,
-        "gaia_range_rp": 0.2841843,
-        "gaia_gray": 7.713915,
-        "gaia_baseline_days": 961.09753,
-        "gaia_median_g": 16.31678,
+        "gaia_g": 14.0720625,
+        "gaia_ruwe": 1.1380469,
+        "gaia_n_points": 26.0,
+        "gaia_range_g": 0.5615266,
+        "gaia_range_bp": 1.015161,
+        "gaia_range_rp": 0.5292675,
+        "gaia_gray": 0.4858935,
+        "gaia_baseline_days": 963.29315,
+        "gaia_median_g": 14.108716,
         "gaia_criteria": [
           {
             "id": "G1",
@@ -285,7 +285,7 @@
         "gaia_score": 6,
         "gaia_max_score": 6,
         "badge": "contested",
-        "stage1_reason": "Veto failed: Dip depth (VETO), Event duration (VETO), Non-periodic (VETO)",
+        "stage1_reason": "ZTF and Gaia disagree: Gaia 6/6 with depth 0.56 mag, ZTF score 5/10 over 352 g points; human decision required.",
         "baseline_days": "not_evaluable — not provided by analysis",
         "median_mag": "not_evaluable — not provided by analysis"
       }
