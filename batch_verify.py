@@ -217,7 +217,15 @@ def verify_item(item):
             if ztf_failed and gaia.get('gaia_ok'):
                 # Gaia confirme, ZTF n'a pas pu mesurer : revue humaine, jamais un rejet.
                 status='review'
-                reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/7 criteria; human decision required.'
+                reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/6 criteria; human decision required.'
+            elif measured['badge']=='contested' and gaia.get('gaia_ok'):
+                # Gaia confirme un dip profond que ZTF ne voit pas (dip antérieur à 2018,
+                # hors fenêtre ZTF). Ce n'est PAS un rejet : un humain tranche.
+                status='review'
+                reason=('ZTF and Gaia disagree: Gaia '+str(gaia.get('gaia_score'))+'/6 with depth '
+                        +str(round(float(gaia.get('gaia_range_g') or 0),2))+' mag, ZTF score '
+                        +str(score)+'/10 over '+(str((measured.get('band_points') or {}).get('g','?')))
+                        +' g points; human decision required.')
             measured['stage1_reason']=reason
             ensure_contract(measured,'not provided by analysis')
             return {'seq':seq,'id':item.get('id',''),'ra':item['ra'],'dec':item['dec'],
@@ -239,7 +247,7 @@ def verify_item(item):
     measured['badge']=gaia_stage.badge(gaia,0,False,ztf_failed)
     status=gaia_stage.resolve_status(gaia,ztf_failed,'retry')
     if status=='review':
-        reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/7 criteria; human decision required.'
+        reason='Gaia only (ZTF unavailable): Gaia '+str(gaia.get('gaia_score'))+'/6 criteria; human decision required.'
     measured['stage1_reason']=reason
     return {'seq':seq,'id':item.get('id',''),'ra':item.get('ra',''),'dec':item.get('dec',''),
             'submitted_by':item.get('submitted_by',''),'status':status,

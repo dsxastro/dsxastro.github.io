@@ -1,3 +1,20 @@
+## v2.4 — 2026-12-24
+Un désaccord Gaia/ZTF n'est plus un rejet.
+
+- **Constat mesuré** : sur les candidats tirés de Gaia, ZTF renvoie des centaines de points
+  et **aucun dip** — le dip Gaia date de 2014-2017, ZTF couvre 2018-2026. Exemple réel :
+  RA 286.6564 / Dec 3.7780 → Gaia 6/6 (ΔG 0,60 mag), ZTF 959 points en g + 857 en r,
+  profondeur 0,00. Le candidat était classé `rejected` alors que les deux relevés
+  disent simplement des choses différentes.
+- **Correctif** : quand `badge = contested` **et** que Gaia confirme, le statut passe à
+  **`review`**, avec un motif explicite (« ZTF and Gaia disagree: Gaia 6/6 with depth 0,60
+  mag, ZTF score x/10 over N g points; human decision required »). Rien n'est supprimé,
+  c'est l'humain qui tranche.
+- Conforme à la règle du projet : **aucun candidat n'est rejeté parce qu'un télescope ne
+  le voit pas.** Le seuil 7/10 décide de la mise en avant, jamais de l'existence.
+- Tests : 4 cas de badge (ZTF dip/plat × Gaia ok/muet) → **4/4**, cascade Gaia **11/11**,
+  suite du dépôt inchangée (mêmes 6 échecs préexistants).
+
 ## v2.3 — 2026-12-24
 Correctif bloquant : le workflow échouait à la fin de **chaque** run.
 
