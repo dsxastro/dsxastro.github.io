@@ -43,6 +43,7 @@
 <header>
   <h1>DSX · ADMIN PORTAL</h1>
   <span class="pill" id="connPill">not connected</span>
+  <span class="pill" id="livePill">catalogue: —</span>
   <span style="flex:1"></span>
   <button class="ghost auto" id="btnSettings" style="width:auto;padding:6px 12px">Settings</button>
   <button class="ghost auto" id="btnLock" style="width:auto;padding:6px 12px">Lock</button>
@@ -245,6 +246,20 @@ async function ghPut(path, text, sha, message){
   if(!r.ok){ const t = await r.text(); throw new Error("GitHub "+r.status+" — "+t.slice(0,200)); }
   return r.json();
 }
+async function withConflictRetry(fn, tries){
+  tries = tries || 4;
+  let last;
+  for(let i=0;i<tries;i++){
+    try{ return await fn(); }
+    catch(e){
+      last = e;
+      if(!/\b409\b/.test(String(e.message||""))) throw e;
+      CAT = null;
+      await new Promise(r=>setTimeout(r, 600 + 400*i));
+    }
+  }
+  throw new Error("Conflit persistant (409) : catalogue.csv est modifie en continu sur GitHub. Reessaie dans une minute.");
+}
 function b64utf8(str){
   const bytes = new TextEncoder().encode(str); let bin="";
   bytes.forEach(b=>bin+=String.fromCharCode(b));
@@ -312,6 +327,25 @@ function nextId(objs){
 }
 
 /* ============================================================
+   LIVE — le portail relit le catalogue en continu
+   ============================================================ */
+let LIVE = { n:0, at:"" };
+async function refreshLive(){
+  if(!CFG.tok){ $("#livePill").textContent = "catalogue: no token"; return; }
+  try{
+    const cat = await readCatalogue();
+    LIVE.n = cat.objs.length;
+    LIVE.at = new Date().toLocaleTimeString();
+    $("#livePill").textContent = "catalogue: "+LIVE.n+" records · "+LIVE.at;
+    $("#livePill").style.color = "var(--ok)";
+  }catch(e){
+    $("#livePill").textContent = "catalogue: sync error";
+    $("#livePill").style.color = "var(--bad)";
+  }
+}
+setInterval(()=>{ if(sessionStorage.getItem(AUTHKEY)==="1" && CFG.tok) refreshLive(); }, 60000);
+
+/* ============================================================
    LOGIN
    ============================================================ */
 async function unlock(){
@@ -323,7 +357,7 @@ async function unlock(){
     $("#login").style.display="none";
     $("#settings").style.display = CFG.tok ? "none" : "block";
     $("#app").style.display = "block";
-    refreshPill();
+    refreshPill(); refreshLive();
     if(CFG.tok) loadTab3();
   }else{
     msg("#loginMsg","bad","Wrong password.");
@@ -365,21 +399,26 @@ async function findRecord(){
 }
 async function publishType(){
   const id = $("#qId").value.trim().toUpperCase();
+  const cls=$("#fClass").value, by=$("#fBy").value.trim(),
+        cr=$("#fCredit").value.trim(), nt=$("#fNote").value.trim();
   try{
-    const cat = CAT || await readCatalogue();
-    const i = cat.objs.findIndex(o=>(o.id||"").toUpperCase()===id);
-    if(i<0){ msg("#t1Msg","bad","Record vanished — reload."); return; }
-    const o = cat.objs[i];
-    o.class = $("#fClass").value;
-    o.class_by = $("#fBy").value.trim() || o.class_by || "admin portal";
-    o.class_date = today();
-    if($("#fCredit").value.trim()) o.literature_discoverer = $("#fCredit").value.trim();
-    if($("#fNote").value.trim()) o.notes = $("#fNote").value.trim();
-    o.status = o.status || "accepted";
-    const rows = [cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
-    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: class ${id}`);
+    const o = await withConflictRetry(async ()=>{
+      const cat = await readCatalogue();          // lecture fraiche a chaque tentative
+      const i = cat.objs.findIndex(x=>(x.id||"").toUpperCase()===id);
+      if(i<0) throw new Error("Record not found — reload the page.");
+      const rec = cat.objs[i];
+      rec.class = cls;
+      rec.class_by = by || rec.class_by || "admin portal";
+      rec.class_date = today();
+      if(cr) rec.literature_discoverer = cr;
+      if(nt) rec.notes = nt;
+      rec.status = rec.status || "accepted";
+      const rows = [cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
+      await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: class ${id}`);
+      return rec;
+    });
     CAT = null;
-    msg("#t1Msg","ok","Published : "+id+" → "+o.class);
+    msg("#t1Msg","ok","Published : "+id+" → "+o.class); refreshLive();
   }catch(e){ msg("#t1Msg","bad",e.message); }
 }
 
@@ -390,6 +429,7 @@ async function addCandidate(){
   const ra=parseFloat($("#cRa").value), dec=parseFloat($("#cDec").value);
   if(isNaN(ra)||isNaN(dec)||ra<0||ra>=360||dec<-90||dec>90){ msg("#t2Msg","bad","Invalid RA/Dec."); return; }
   try{
+    const o = await withConflictRetry(async ()=>{
     const cat = await readCatalogue();
     const o = {};
     cat.head.forEach(h=>o[h]="");
@@ -406,7 +446,9 @@ async function addCandidate(){
     cat.objs.push(o);
     const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
     await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: add ${o.id}`);
-    msg("#t2Msg","ok","Added : "+o.id+" ("+designation(ra,dec)+")");
+    return o;
+    });
+    msg("#t2Msg","ok","Added : "+o.id+" ("+designation(ra,dec)+")"); refreshLive();
   }catch(e){ msg("#t2Msg","bad",e.message); }
 }
 
@@ -454,8 +496,11 @@ async function checkFile(){
 async function publishImport(){
   if(!IMPORT){ msg("#impMsg","bad","Run the check first."); return; }
   try{
-    const {head, objs, cat} = IMPORT;
+    const {head, objs} = IMPORT;
+    const added = await withConflictRetry(async ()=>{
+    const cat = await readCatalogue();
     let seq = nextSeq(cat.objs);
+    const known = new Set(cat.objs.map(o=>(o.id||"").toUpperCase()));
     objs.forEach(src=>{
       const o={}; cat.head.forEach(h=>o[h]="");
       cat.head.forEach(h=>{ if(src[h]!==undefined && src[h]!=="") o[h]=src[h]; });
@@ -465,11 +510,13 @@ async function publishImport(){
       o.status = o.status || "accepted";
       o.tier = o.tier || "2";
       if(!o.literature_discoverer) o.literature_discoverer = "Drawn from "+(o.source||"catalogue");
-      cat.objs.push(o);
+      if(!known.has((o.id||"").toUpperCase())) cat.objs.push(o);
     });
     const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
     await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: mass import ${objs.length} rows`);
-    msg("#impMsg","ok",`Published : ${objs.length} record(s) added to the catalogue.`);
+    return objs.length;
+    });
+    msg("#impMsg","ok",`Published : ${added} record(s) added to the catalogue.`); refreshLive();
     $("#btnImport").disabled=true; IMPORT=null;
   }catch(e){ msg("#impMsg","bad",e.message); }
 }
@@ -521,6 +568,7 @@ async function accept(allObjs, pend, idx, subSha, src){
 
     // ---- e-mail ----
     if(src.email && CFG.mailUrl){
+      // relais Apps Script : envoi immediat, aucune cle dans le navigateur
       try{
         await fetch(CFG.mailUrl, {
           method:"POST", mode:"no-cors",
@@ -572,6 +620,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
       b.classList.add("on");
       ["t1","t2","t3"].forEach(t=>$("#"+t).style.display = (t===b.dataset.tab)?"block":"none");
       if(b.dataset.tab==="t3") loadTab3();
+      refreshLive();
     };
   });
 
@@ -579,7 +628,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
     $("#login").style.display="none";
     $("#settings").style.display = CFG.tok ? "none" : "block";
     $("#app").style.display="block";
-    refreshPill(); if(CFG.tok) loadTab3();
+    refreshPill(); if(CFG.tok){ refreshLive(); loadTab3(); }
   }
 });
 
@@ -587,7 +636,7 @@ async function testConn(){
   try{
     await readCatalogue();
     msg("#cfgMsg","ok","Connection OK — catalogue.csv readable.");
-    refreshPill();
+    refreshPill(); await refreshLive();
     $("#settings").style.display="none";
   }catch(e){ msg("#cfgMsg","bad","Connection failed : "+e.message); }
 }
