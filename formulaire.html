@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSX · Submit a candidate</title>
+<style>
+  :root{--bg:#0b1020;--card:#151d33;--line:#27304d;--txt:#e8ecf7;--dim:#8b96b3;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  .wrap{max-width:640px;margin:0 auto;padding:40px 20px}
+  h1{font-size:20px;margin:0 0 6px}
+  p.sub{color:var(--dim);margin:0 0 24px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+  label{display:block;font-size:12px;color:var(--dim);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.5px}
+  input,textarea,button{font:inherit;color:var(--txt);background:#0f1730;border:1px solid var(--line);border-radius:9px;padding:11px 13px;width:100%}
+  textarea{min-height:80px;resize:vertical}
+  button{cursor:pointer;background:var(--acc);border:none;font-weight:600;margin-top:20px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:12px}
+  .row>div{flex:1}
+  .msg{margin-top:16px;padding:12px 14px;border-radius:9px;font-size:14px;display:none}
+  .msg.ok{display:block;background:#0d2b18;border:1px solid #1d6b39;color:#8ef0b3}
+  .msg.bad{display:block;background:#2b0d0d;border:1px solid #6b1d1d;color:#f0a0a0}
+  small{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Submit a dipping-star candidate</h1>
+  <p class="sub">Give the coordinates of a star that dims irregularly. Every submission is reviewed by a human before publication.</p>
+
+  <div class="card">
+    <form id="f">
+      <div class="row">
+        <div><label>RA (degrees, J2000)</label><input id="ra" required placeholder="83.75054" inputmode="decimal"></div>
+        <div><label>Dec (degrees, J2000)</label><input id="dec" required placeholder="-5.42151" inputmode="decimal"></div>
+      </div>
+      <label>Your name</label><input id="name" required placeholder="Jane Doe">
+      <label>Your e-mail</label><input id="email" type="email" required placeholder="jane@example.org">
+      <label>Star name (optional)</label><input id="sname" placeholder="V0712 Per">
+      <label>Sources / notes (optional)</label><textarea id="notes" placeholder="VSX V0712 Per, ASAS-SN, my own observation…"></textarea>
+      <button type="submit" id="btn">Submit</button>
+    </form>
+    <div class="msg" id="msg"></div>
+  </div>
+  <p style="margin-top:18px"><small>Your name and e-mail are used only to reply about this submission. They are never published.</small></p>
+</div>
+
+<script>
+/* ---- REMPLACE CETTE LIGNE PAR TON URL /exec ---- */
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbxLkkrBTODxewX4zICBxY4djLyIZn5aRT-_DLf33TUKcf10ue9vbR0oGnJoOd1Ki8o/exec";
+const KEY = "lildja4321..";
+
+document.getElementById("f").addEventListener("submit", async (e)=>{
+  e.preventDefault();
+  const btn = document.getElementById("btn"), msg = document.getElementById("msg");
+  const ra = parseFloat(document.getElementById("ra").value);
+  const dec = parseFloat(document.getElementById("dec").value);
+  if(!(ra>=0 && ra<360) || !(dec>=-90 && dec<=90)){
+    msg.className="msg bad"; msg.textContent="RA must be 0–360 and Dec between −90 and +90."; return;
+  }
+  btn.disabled = true; btn.textContent = "Sending…";
+  try{
+    await fetch(ENDPOINT, {
+      method: "POST", mode: "no-cors",
+      headers: {"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({
+        key: KEY, type: "submit",
+        ra: ra, dec: dec,
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim(),
+        notes: (document.getElementById("sname").value.trim()
+                ? "Name: " + document.getElementById("sname").value.trim() + " | " : "")
+               + document.getElementById("notes").value.trim()
+      })
+    });
+    msg.className = "msg ok";
+    msg.textContent = "Thank you. Your submission has been received and will be reviewed by the DSX team.";
+    document.getElementById("f").reset();
+  }catch(err){
+    msg.className = "msg bad";
+    msg.textContent = "Could not send: " + err.message + ". Please try again.";
+  }
+  btn.disabled = false; btn.textContent = "Submit";
+});
+</script>
+</body>
+</html>
