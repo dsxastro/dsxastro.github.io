@@ -8,82 +8,138 @@
   :root{--bg:#0b1020;--card:#151d33;--line:#27304d;--txt:#e8ecf7;--dim:#8b96b3;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444}
   *{box-sizing:border-box}
   body{margin:0;font:15px/1.6 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
-  .wrap{max-width:640px;margin:0 auto;padding:40px 20px}
-  h1{font-size:20px;margin:0 0 6px}
-  p.sub{color:var(--dim);margin:0 0 24px;font-size:14px}
+  .wrap{max-width:660px;margin:0 auto;padding:40px 20px}
+  h1{font-size:21px;margin:0 0 6px}
+  p.sub{color:var(--dim);margin:0 0 22px;font-size:14px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
-  label{display:block;font-size:12px;color:var(--dim);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.5px}
+  label.lbl{display:block;font-size:12px;color:var(--dim);margin:14px 0 5px;text-transform:uppercase;letter-spacing:.5px}
   input,textarea,button{font:inherit;color:var(--txt);background:#0f1730;border:1px solid var(--line);border-radius:9px;padding:11px 13px;width:100%}
-  textarea{min-height:80px;resize:vertical}
+  textarea{min-height:76px;resize:vertical}
   button{cursor:pointer;background:var(--acc);border:none;font-weight:600;margin-top:20px}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  .row{display:flex;gap:12px}
-  .row>div{flex:1}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:150px}
   .msg{margin-top:16px;padding:12px 14px;border-radius:9px;font-size:14px;display:none}
   .msg.ok{display:block;background:#0d2b18;border:1px solid #1d6b39;color:#8ef0b3}
   .msg.bad{display:block;background:#2b0d0d;border:1px solid #6b1d1d;color:#f0a0a0}
+  .consent{margin-top:22px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#0f1730}
+  .consent label{display:flex;gap:11px;align-items:flex-start;font-size:13.5px;color:var(--txt);cursor:pointer;text-transform:none;letter-spacing:0;margin:0}
+  .consent input{width:18px;height:18px;flex:0 0 18px;margin-top:2px;accent-color:var(--acc)}
   small{color:var(--dim)}
+  .note{font-size:12.5px;color:var(--dim);margin-top:8px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Submit a dipping-star candidate</h1>
-  <p class="sub">Give the coordinates of a star that dims irregularly. Every submission is reviewed by a human before publication.</p>
+  <p class="sub">Give the coordinates of a star whose light dims irregularly. A person reads every submission before anything is published.</p>
 
   <div class="card">
-    <form id="f">
+    <form id="f" novalidate>
+
       <div class="row">
-        <div><label>RA (degrees, J2000)</label><input id="ra" required placeholder="83.75054" inputmode="decimal"></div>
-        <div><label>Dec (degrees, J2000)</label><input id="dec" required placeholder="-5.42151" inputmode="decimal"></div>
+        <div><label class="lbl">RA (degrees, J2000)</label><input id="ra" required placeholder="83.75054" inputmode="decimal"></div>
+        <div><label class="lbl">Dec (degrees, J2000)</label><input id="dec" required placeholder="-5.42151" inputmode="decimal"></div>
       </div>
-      <label>Your name</label><input id="name" required placeholder="Jane Doe">
-      <label>Your e-mail</label><input id="email" type="email" required placeholder="jane@example.org">
-      <label>Star name (optional)</label><input id="sname" placeholder="V0712 Per">
-      <label>Sources / notes (optional)</label><textarea id="notes" placeholder="VSX V0712 Per, ASAS-SN, my own observation…"></textarea>
-      <button type="submit" id="btn">Submit</button>
+
+      <div class="row">
+        <div><label class="lbl">First name</label><input id="first" required placeholder="Jane" autocomplete="given-name"></div>
+        <div><label class="lbl">Last name</label><input id="last" required placeholder="Doe" autocomplete="family-name"></div>
+      </div>
+
+      <label class="lbl">Your e-mail</label>
+      <input id="email" type="email" required placeholder="jane@example.org" autocomplete="email">
+      <div class="note">Used only to reply to you and to send the confirmation. It is never shown on the catalogue.</div>
+
+      <label class="lbl">Star name (optional)</label>
+      <input id="sname" placeholder="V0712 Per">
+
+      <label class="lbl">Sources / notes (optional)</label>
+      <textarea id="notes" placeholder="VSX V0712 Per · ASAS-SN light curve · my own observation on 2026-02-11"></textarea>
+
+      <div class="consent">
+        <label>
+          <input type="checkbox" id="consent">
+          <span>I agree that <strong>my name appears on this record as its discoverer</strong> if it is accepted, and that DSX stores my e-mail privately to contact me about this submission. I confirm this candidate is my own work, or that I give the reference of an already published object.</span>
+        </label>
+        <div class="note" id="cnote">You must tick this box to submit.</div>
+      </div>
+
+      <button type="submit" id="btn" disabled>Submit</button>
     </form>
     <div class="msg" id="msg"></div>
   </div>
-  <p style="margin-top:18px"><small>Your name and e-mail are used only to reply about this submission. They are never published.</small></p>
+  <p style="margin-top:16px"><small>Accepted records receive a DSX identifier and a permanent page. Published credit goes to the person named in the source; if the object is already in the literature, that discovery is credited to its original author.</small></p>
 </div>
 
 <script>
-/* ---- REMPLACE CETTE LIGNE PAR TON URL /exec ---- */
+/* ---- ta cle de relais ---- */
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbxLkkrBTODxewX4zICBxY4djLyIZn5aRT-_DLf33TUKcf10ue9vbR0oGnJoOd1Ki8o/exec";
 const KEY = "lildja4321..";
 
-document.getElementById("f").addEventListener("submit", async (e)=>{
+const $ = s => document.querySelector(s);
+const btn = $("#btn"), msg = $("#msg");
+
+/* la case est obligatoire : le bouton reste grise tant qu'elle n'est pas cochee */
+$("#consent").addEventListener("change", e=>{
+  btn.disabled = !e.target.checked;
+  $("#cnote").textContent = e.target.checked
+    ? "Thank you — your name will be credited if the record is accepted."
+    : "You must tick this box to submit.";
+});
+
+$("#f").addEventListener("submit", async (e)=>{
   e.preventDefault();
-  const btn = document.getElementById("btn"), msg = document.getElementById("msg");
-  const ra = parseFloat(document.getElementById("ra").value);
-  const dec = parseFloat(document.getElementById("dec").value);
-  if(!(ra>=0 && ra<360) || !(dec>=-90 && dec<=90)){
-    msg.className="msg bad"; msg.textContent="RA must be 0–360 and Dec between −90 and +90."; return;
-  }
+  msg.className = "msg";
+
+  const ra  = parseFloat($("#ra").value);
+  const dec = parseFloat($("#dec").value);
+  const first = $("#first").value.trim(), last = $("#last").value.trim();
+  const mail = $("#email").value.trim();
+
+  if(!(ra >= 0 && ra < 360) || !(dec >= -90 && dec <= 90))
+    return fail("RA must be between 0 and 360 degrees, Dec between -90 and +90.");
+  if(!first || !last)
+    return fail("Please give your first name and your last name.");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail))
+    return fail("That e-mail address does not look valid.");
+  if(!$("#consent").checked)
+    return fail("Please tick the consent box.");
+
+  const full = first + " " + last;
   btn.disabled = true; btn.textContent = "Sending…";
+
   try{
     await fetch(ENDPOINT, {
       method: "POST", mode: "no-cors",
-      headers: {"Content-Type":"text/plain;charset=utf-8"},
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify({
-        key: KEY, type: "submit",
+        key: KEY,
+        type: "submit",
         ra: ra, dec: dec,
-        name: document.getElementById("name").value.trim(),
-        email: document.getElementById("email").value.trim(),
-        notes: (document.getElementById("sname").value.trim()
-                ? "Name: " + document.getElementById("sname").value.trim() + " | " : "")
-               + document.getElementById("notes").value.trim()
+        first_name: first,
+        last_name: last,
+        name: full,
+        discoverer: full,                  /* le nom qui ira dans le champ discoverer */
+        email: mail,
+        notes: ($("#sname").value.trim() ? "Name: " + $("#sname").value.trim() + " | " : "")
+               + $("#notes").value.trim(),
+        consent: true,
+        consent_text: "name public as discoverer; e-mail private"
       })
     });
     msg.className = "msg ok";
-    msg.textContent = "Thank you. Your submission has been received and will be reviewed by the DSX team.";
-    document.getElementById("f").reset();
+    msg.textContent = "Thank you, " + first + ". Your candidate has been received and is now in the review list. If it is accepted you will get an e-mail with its DSX identifier and its page link.";
+    $("#f").reset();
+    btn.textContent = "Submit"; btn.disabled = true;
+    $("#cnote").textContent = "You must tick this box to submit.";
   }catch(err){
-    msg.className = "msg bad";
-    msg.textContent = "Could not send: " + err.message + ". Please try again.";
+    fail("Could not send: " + err.message + ". Please try again, or write to dsx.catalogue@gmail.com.");
+    btn.disabled = false; btn.textContent = "Submit";
   }
-  btn.disabled = false; btn.textContent = "Submit";
 });
+
+function fail(t){ msg.className = "msg bad"; msg.textContent = t; }
 </script>
 </body>
 </html>
