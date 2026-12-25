@@ -70,6 +70,7 @@
       <div><label>Branch</label><input id="cfgBranch" placeholder="main"></div>
       <div><label>Catalogue path</label><input id="cfgCat" placeholder="catalogue.csv"></div>
       <div><label>Submissions path</label><input id="cfgSub" placeholder="soumissions.csv"></div>
+      <div><label>Submissions repo (private)</label><input id="cfgSubRepo" placeholder="dsxastro/dsx-submissions"></div>
       <div><label>Email queue path</label><input id="cfgMail" placeholder="queue/emails.csv"></div>
       <div><label>Fine-grained token (contents: read &amp; write)</label><input id="cfgTok" type="password" placeholder="github_pat_..."></div>
       <div style="grid-column:1/-1"><label>Mail relay URL (Apps Script /exec)</label><input id="cfgMailUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
@@ -115,6 +116,7 @@
           </div>
           <div><label>Credit · discoverer name</label><input id="fCredit" placeholder="AAVSO VSX (Watson+ 2006)"></div>
           <div><label>Classified / verified by</label><input id="fBy" placeholder="your name"></div>
+          <div><label>Discoverer (optional)</label><input id="fDisc" placeholder="who found it"></div>
           <div><label>Extra note (optional)</label><input id="fNote" placeholder="free text"></div>
         </div>
         <div style="margin-top:14px"><button id="btnPublishType">Publish to catalogue</button></div>
@@ -137,6 +139,7 @@
         </div>
         <div><label>Credit · discoverer</label><input id="cCredit" placeholder="Drawn from VSX V0712 Per"></div>
         <div><label>Submitted by</label><input id="cBy" placeholder="your name"></div>
+        <div><label>Discoverer (who found it)</label><input id="cDisc" placeholder="name"></div>
         <div><label>Dip depth (mag, optional)</label><input id="cDepth" placeholder="1.32"></div>
         <div><label>Source label</label><input id="cSource" placeholder="VSX / Gaia DR3"></div>
       </div>
@@ -166,7 +169,7 @@
       </div>
       <div class="msg" id="t3Msg"></div>
       <div style="margin-top:12px;overflow:auto"><table>
-        <thead><tr><th>ID</th><th>RA / Dec</th><th>Submitted by</th><th>E-mail</th><th>Note</th><th>Decision</th></tr></thead>
+        <thead><tr><th>ID</th><th>RA / Dec</th><th>Submitted by</th><th>Discoverer</th><th>E-mail</th><th>Note</th><th></th></tr></thead>
         <tbody id="subBody"></tbody>
       </table></div>
     </section>
@@ -187,7 +190,7 @@
 const PWD_SHA256 = "5d879c1bba2711903f4d570439890c938efa9aa15ad09e1363ef87820fda1c8f";
 
 const CFG = { owner:"dsxastro", repo:"dsxastro.github.io", branch:"main",
-              cat:"catalogue.csv", sub:"soumissions.csv", mail:"queue/emails.csv", tok:"", mailUrl:"" };
+              cat:"catalogue.csv", sub:"soumissions.csv", subRepo:"dsx-submissions", mail:"queue/emails.csv", tok:"", mailUrl:"" };
 
 const $ = s => document.querySelector(s);
 const CFGKEY = "dsx.cfg.v1", AUTHKEY = "dsx.unlocked";
@@ -198,6 +201,7 @@ function loadCfg(){
   $("#cfgBranch").value = CFG.branch;
   $("#cfgCat").value    = CFG.cat;
   $("#cfgSub").value    = CFG.sub;
+  $("#cfgSubRepo").value = CFG.subRepo || "dsx-submissions";
   $("#cfgMail").value   = CFG.mail;
   $("#cfgTok").value    = "";
   $("#cfgMailUrl").value = CFG.mailUrl || "";
@@ -209,6 +213,7 @@ function saveCfg(){
   CFG.cat  = $("#cfgCat").value.trim()  || "catalogue.csv";
   CFG.sub  = $("#cfgSub").value.trim()  || "soumissions.csv";
   CFG.mail = $("#cfgMail").value.trim() || "queue/emails.csv";
+  CFG.subRepo = ($("#cfgSubRepo").value.trim() || "dsx-submissions").split("/").pop();
   const t = $("#cfgTok").value.trim();
   if(t) CFG.tok = t;
   CFG.mailUrl = $("#cfgMailUrl").value.trim();
@@ -228,21 +233,21 @@ async function sha256(s){
 }
 
 /* ---------- GitHub API ---------- */
-const API = () => `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/`;
+const API = (repo) => `https://api.github.com/repos/${CFG.owner}/${repo||CFG.repo}/contents/`;
 const HDR = () => ({ "Authorization":"Bearer "+CFG.tok, "Accept":"application/vnd.github+json" });
 
-async function ghGet(path){
-  const r = await fetch(API()+path+"?ref="+encodeURIComponent(CFG.branch), { headers:HDR(), cache:"no-store" });
+async function ghGet(path, repo){
+  const r = await fetch(API(repo)+path+"?ref="+encodeURIComponent(CFG.branch), { headers:HDR(), cache:"no-store" });
   if(r.status===404) return { text:"", sha:null };
   if(!r.ok) throw new Error("GitHub "+r.status+" ("+path+")");
   const j = await r.json();
   const text = new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")), c=>c.charCodeAt(0)));
   return { text, sha:j.sha };
 }
-async function ghPut(path, text, sha, message){
+async function ghPut(path, text, sha, message, repo){
   const body = { message: message||("portal: update "+path), content: b64utf8(text), branch: CFG.branch };
   if(sha) body.sha = sha;
-  const r = await fetch(API()+path, { method:"PUT", headers:HDR(), body: JSON.stringify(body) });
+  const r = await fetch(API(repo)+path, { method:"PUT", headers:HDR(), body: JSON.stringify(body) });
   if(!r.ok){ const t = await r.text(); throw new Error("GitHub "+r.status+" — "+t.slice(0,200)); }
   return r.json();
 }
@@ -308,13 +313,16 @@ function designation(ra,dec){
   if(ds>=60){ds=0;dm++;} if(dm>=60){dm=0;dd++;}
   return `DSX J${String(hh).padStart(2,"0")}${String(mm).padStart(2,"0")}${String(ss).padStart(4,"0")}${s}${String(dd).padStart(2,"0")}${String(dm).padStart(2,"0")}${String(ds).padStart(2,"0")}`;
 }
-const CAT_HEAD = ["seq","id","ra","dec","dip_depth","dip_duration","depth_err","n_events","class","class_by","class_date","tier","score","verified_by","source","wise_excess","submitted_by","literature_discoverer","date","status"];
+const CAT_HEAD = ["seq","id","ra","dec","dip_depth","dip_duration","depth_err","n_events","class","class_by","class_date","tier","score","verified_by","source","wise_excess","submitted_by","discoverer","literature_discoverer","date","status"];
 const today = () => new Date().toISOString().slice(0,10);
 
 async function readCatalogue(){
   const f = await ghGet(CFG.cat);
   const {head, objs} = csvToObjects(f.text);
-  return { head: head.length?head:CAT_HEAD, objs, sha:f.sha, raw:f.text };
+  const h = head.length ? head : CAT_HEAD.slice();
+  if(!h.includes("discoverer")) h.push("discoverer");   // colonne ajoutee automatiquement
+  objs.forEach(o=>{ if(o.discoverer===undefined) o.discoverer=""; });
+  return { head:h, objs, sha:f.sha, raw:f.text };
 }
 function nextSeq(objs){
   let m=0; objs.forEach(o=>{ const n=parseInt(o.seq,10); if(!isNaN(n)&&n>m) m=n; });
@@ -393,6 +401,7 @@ async function findRecord(){
     $("#t1Info").innerHTML = rows.map(r=>`<tr><th style="width:140px">${r[0]}</th><td class="mono">${r[1]}</td></tr>`).join("");
     $("#fClass").value = rec.class || "unclassified";
     $("#fCredit").value = rec.literature_discoverer || "";
+    $("#fDisc").value = rec.discoverer || "";
     $("#t1Form").style.display="block";
     msg("#t1Msg","ok","Record found : "+rec.id);
   }catch(e){ msg("#t1Msg","bad",e.message); }
@@ -400,10 +409,11 @@ async function findRecord(){
 async function publishType(){
   const id = $("#qId").value.trim().toUpperCase();
   const cls=$("#fClass").value, by=$("#fBy").value.trim(),
-        cr=$("#fCredit").value.trim(), nt=$("#fNote").value.trim();
+        cr=$("#fCredit").value.trim(), nt=$("#fNote").value.trim(),
+        dv=$("#fDisc").value.trim();
   try{
     const o = await withConflictRetry(async ()=>{
-      const cat = await readCatalogue();
+      const cat = await readCatalogue();          // lecture fraiche a chaque tentative
       const i = cat.objs.findIndex(x=>(x.id||"").toUpperCase()===id);
       if(i<0) throw new Error("Record not found — reload the page.");
       const rec = cat.objs[i];
@@ -411,6 +421,7 @@ async function publishType(){
       rec.class_by = by || rec.class_by || "admin portal";
       rec.class_date = today();
       if(cr) rec.literature_discoverer = cr;
+      if(dv) rec.discoverer = dv;
       if(nt) rec.notes = nt;
       rec.status = rec.status || "accepted";
       const rows = [cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
@@ -440,6 +451,7 @@ async function addCandidate(){
     o.tier="2"; o.score=""; o.verified_by="";
     o.source=$("#cSource").value.trim()||"manual"; o.wise_excess="";
     o.submitted_by=$("#cBy").value.trim()||"DSX team";
+    o.discoverer=$("#cDisc").value.trim()||$("#cBy").value.trim()||"";
     o.literature_discoverer=$("#cCredit").value.trim()||"unknown";
     o.date=today(); o.status="accepted";
     if($("#cName").value.trim()) o.notes="name: "+$("#cName").value.trim();
@@ -526,22 +538,23 @@ async function publishImport(){
    ============================================================ */
 async function loadTab3(){
   try{
-    const f = await ghGet(CFG.sub);
-    if(!f.text){ $("#subBody").innerHTML="<tr><td colspan='6'><small>No submissions file yet.</small></td></tr>"; $("#subCount").textContent="0 pending"; return; }
+    const f = await ghGet(CFG.sub, CFG.subRepo);
+    if(!f.text){ $("#subBody").innerHTML="<tr><td colspan='7'><small>No submissions file yet.</small></td></tr>"; $("#subCount").textContent="0 pending"; return; }
     const {objs} = csvToObjects(f.text);
-    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted") && ((o.status||"").toLowerCase()!=="rejected"));
+    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted"));
     $("#subCount").textContent = pend.length+" pending";
     $("#subBody").innerHTML = pend.length ? pend.map((o,i)=>`<tr>
         <td class="mono">${o.id||"—"}</td>
         <td class="mono">${(o.ra||"")+" / "+(o.dec||"")}</td>
         <td>${o.submitted_by||o.name||"—"}</td>
+        <td>${o.discoverer||o.submitted_by||o.name||"—"}</td>
         <td class="mono">${o.email||"—"}</td>
         <td><small>${(o.notes||"").slice(0,90)}</small></td>
         <td style="white-space:nowrap">
           <button style="width:auto;padding:6px 12px" data-acc="${i}">Accept</button>
           <button class="ghost" style="width:auto;padding:6px 12px;margin-left:6px;color:var(--bad);border-color:var(--bad)" data-rej="${i}">Reject</button>
         </td>
-      </tr>`).join("") : "<tr><td colspan='6'><small>Nothing pending.</small></td></tr>";
+      </tr>`).join("") : "<tr><td colspan='7'><small>Nothing pending.</small></td></tr>";
     $("#subBody").querySelectorAll("[data-acc]").forEach(b=>{
       b.onclick = ()=> accept(objs, pend, +b.dataset.acc, f.sha, pend[+b.dataset.acc]);
     });
@@ -561,17 +574,21 @@ async function accept(allObjs, pend, idx, subSha, src){
     o.class=src.class||"unclassified"; o.class_by="accepted from public form"; o.class_date=today();
     o.tier="2"; o.source=src.source||"public submission";
     o.submitted_by=src.submitted_by||src.name||"public";
+    o.discoverer=src.discoverer||src.submitted_by||src.name||"";
     o.literature_discoverer=src.literature_discoverer||"public submission";
     o.date=today(); o.status="accepted";
     cat.objs.push(o);
     const catRows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
     await ghPut(CFG.cat, toCSV(catRows), cat.sha, `portal: accept ${src.id||o.id}`);
 
+    // mark the submission accepted
     src.status="accepted";
     const subRows=[Object.keys(allObjs[0]), ...allObjs.map(x=>Object.keys(allObjs[0]).map(h=>x[h]??""))];
-    await ghPut(CFG.sub, toCSV(subRows), subSha, `portal: mark ${src.id||""} accepted`);
+    await ghPut(CFG.sub, toCSV(subRows), subSha, `portal: mark ${src.id||""} accepted`, CFG.subRepo);
 
+    // ---- e-mail ----
     if(src.email && CFG.mailUrl){
+      // relais Apps Script : envoi immediat, aucune cle dans le navigateur
       try{
         await fetch(CFG.mailUrl, {
           method:"POST", mode:"no-cors",
@@ -603,7 +620,7 @@ async function reject(src, btn){
   if(btn){ btn.disabled = true; btn.textContent = "…"; }
   try{
     await withConflictRetry(async ()=>{
-      const f = await ghGet(CFG.sub);
+      const f = await ghGet(CFG.sub, CFG.subRepo);              // relecture fraiche
       const {objs} = csvToObjects(f.text);
       const row = objs.find(o=>(o.id||"")===(src.id||"")) || objs.find(o=>(o.email||"")===(src.email||"") && (o.ra||"")===(src.ra||""));
       if(!row) throw new Error("Submission not found — reload.");
@@ -611,7 +628,7 @@ async function reject(src, btn){
       row.reject_date = today();
       const head = objs.length ? Object.keys(objs[0]) : ["id"];
       const rows = [head, ...objs.map(x=>head.map(h=>x[h]??""))];
-      await ghPut(CFG.sub, toCSV(rows), f.sha, `portal: reject ${src.id||""}`);
+      await ghPut(CFG.sub, toCSV(rows), f.sha, `portal: reject ${src.id||""}`, CFG.subRepo);
     });
     msg("#t3Msg","info","Rejected : "+(src.id||"")+" — nothing published, no e-mail sent.");
   }catch(e){
