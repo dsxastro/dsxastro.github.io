@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DSX — Dipping Stars Catalogue</title>
-<meta name="description" content="A public catalogue of aperiodic deep occulters: candidate stars screened by a fixed, reproducible filter and reviewed by a human.">
+<meta name="description" content="A public catalogue of aperiodic deep occulters: candidate stars proposed by observers, measured on public data and classified by people.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1730'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%235b7bff' stroke-width='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4' fill='%235b7bff'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://dsxastro.github.io/og-card.png">
@@ -12,7 +12,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://dsxastro.github.io/">
 <meta property="og:title" content="DSX — Dipping Stars Catalogue">
-<meta property="og:description" content="A public catalogue of aperiodic deep occulters, screened by a fixed filter and reviewed by a human.">
+<meta property="og:description" content="A public catalogue of aperiodic deep occulters, measured on public data and classified by people.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://dsxastro.github.io/og-card.png">
 <meta property="og:site_name" content="DSX — Dipping Stars Catalogue">
@@ -134,12 +134,12 @@ summary{cursor:pointer;font-weight:600}
 <a href="./index.html" class="on">Overview</a>
 <a href="./catalogue.html" >Catalogue</a>
 <a href="./method.html" >Method</a>
-<a href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit</a>
+<a href="./formulaire.html">Submit</a>
 </div></div></nav>
 <header class="hero"><div class="wrap">
 <div class="tag">Public catalogue · aperiodic deep occulters</div>
 <h1>Stars that fade<br>without a rhythm.</h1>
-<p class="lead">DSX — the <strong>Dipping Stars Catalogue</strong> — collects candidate stars whose light drops deeply and irregularly, when dust or gas passes in front of them. Every record is screened by a fixed, reproducible filter and reviewed by a human before publication.</p>
+<p class="lead">DSX — the <strong>Dipping Stars Catalogue</strong> — collects candidate stars whose light drops deeply and irregularly, when dust or gas passes in front of them. Every record is measured on public data and classified by a person. Nothing reaches this catalogue automatically.</p>
 <span class="badge">DSX · accepted records, not yet independently verified</span>
 <div class="btns">
 <a class="btn primary" href="./catalogue.html">View catalogue</a>
@@ -165,7 +165,7 @@ summary{cursor:pointer;font-weight:600}
 <p>Most catalogues of variable stars are organised by <em>mechanism</em>: pulsation, eruption, eclipse. DSX starts one step earlier. It asks a single, checkable question — <strong>does this star's light drop by at least half a magnitude, for more than a day, without repeating?</strong> — and publishes everything that answers yes, before anyone has decided what the object actually is.</p>
 <p class="small">That question defines a generic category: the <strong>aperiodic deep occulter</strong>. Physical labels — a young star's dust clump, a fading accretion disc — are interpretations, added afterwards, by a human, with a reason written next to them.</p>
 <div class="grid g3" style="margin-top:18px">
-<div><h3>1 · Every record survives the same filter</h3><p class="small">Ten criteria on ZTF light curves, a six-criteria <a href="./method.html#gaia">Gaia pre-screen</a>, three hard vetoes, one threshold. Nothing enters the catalogue because it looked interesting.</p></div>
+<div><h3>1 · Every record is measured the same way</h3><p class="small">The same public data, the same <a href="./method.html#gaia">measurement code</a>, the same versioned thresholds for every candidate. The measurements are what a person reads before deciding — they never decide on their own.</p></div>
 <div><h3>2 · A human signs every record</h3><p class="small">A score above the threshold opens a review page. It never publishes anything by itself. A record exists only after a deliberate decision.</p></div>
 <div><h3>3 · Types are attributed, not guessed</h3><p class="small">When a record is left unclassified, anyone may propose a type. The proposal is verified, the class is written by the catalogue maintainer, and the person who proposed it is credited on the record.</p></div>
 </div>
@@ -175,7 +175,7 @@ summary{cursor:pointer;font-weight:600}
 <h2>Six types, one record</h2>
 <p>Every record carries the same DSX acceptance standard. The type is a second layer of information: an interpretation of the light curve, and sometimes simply <em>unknown</em>.</p>
 <div class="chips" id="home-chips"></div>
-<p class="small" style="margin-top:16px">Eclipsing binaries are excluded by construction: a periodic, repeating signal fails the non-periodicity veto.</p>
+<p class="small" style="margin-top:16px">Eclipsing binaries do not belong here: their signal repeats with a period. A dipping star does not.</p>
 </section>
 
 
@@ -186,14 +186,14 @@ summary{cursor:pointer;font-weight:600}
 <h3 style="margin-top:22px">1 · How far the record has been checked</h3>
 <div class="legend">
 <div class="legendrow">
-<div><span class="bdg screened">Screened</span></div>
-<div class="what"><b>Every record in this catalogue</b><span>Passed the three vetoes, scored at or above 7/10, and was accepted by a human.</span></div>
-<div class="says"><span class="no">Does not claim:</span> that the object is real, confirmed, or new. A screened record is a candidate that survived a documented filter.</div>
+<div><span class="bdg screened">Reviewed</span></div>
+<div class="what"><b>Every record in this catalogue</b><span>Measured on public data, then read and accepted by a person, with the reason written on the record.</span></div>
+<div class="says"><span class="no">Does not claim:</span> that the object is real, confirmed, or new. A reviewed record is a candidate that a person examined and accepted.</div>
 </div>
 <div class="legendrow">
 <div><span class="bdg verified">Verified</span></div>
 <div class="what"><b>An independent confirmation exists</b><span>A spectrum, a published study, or a named follow-up is credited on the record page (<em>Independent verification</em>).</span></div>
-<div class="says">This is the only badge that claims something beyond our own filter. When it is absent, the record states <em>None yet</em>.</div>
+<div class="says">This is the only badge that claims something beyond our own review. When it is absent, the record states <em>None yet</em>.</div>
 </div>
 <div class="legendrow">
 <div><span class="bdg withdrawn">Withdrawn</span></div>
@@ -221,7 +221,7 @@ summary{cursor:pointer;font-weight:600}
 <div class="legendrow">
 <div><span class="bdg unknown">Unknown</span></div>
 <div class="what"><b>No type assigned yet</b><span>Nobody has proposed a classification that survived checking.</span></div>
-<div class="says"><span class="no">Does not mean</span> doubtful. An unknown record passed exactly the same filter as a typed one — the type is an interpretation, not a quality mark.</div>
+<div class="says"><span class="no">Does not mean</span> doubtful. An unknown record went through exactly the same review as a typed one — the type is an interpretation, not a quality mark.</div>
 </div>
 <div class="legendrow">
 <div><span class="bdg fresh">New</span></div>
@@ -235,7 +235,7 @@ summary{cursor:pointer;font-weight:600}
 </div>
 </div>
 
-<p class="small" style="margin-top:20px">One record can carry several badges at once: <span class="bdg screened">Screened</span> <span class="bdg tier2">Tier 2</span> <span class="bdg verified">Verified</span> is a cross-matched object with a published confirmation. <span class="bdg withdrawn">Withdrawn</span> overrides everything else.</p>
+<p class="small" style="margin-top:20px">One record can carry several badges at once: <span class="bdg screened">Reviewed</span> <span class="bdg tier2">Tier 2</span> <span class="bdg verified">Verified</span> is a cross-matched object with a published confirmation. <span class="bdg withdrawn">Withdrawn</span> overrides everything else.</p>
 </section>
 
 <section class="card">
@@ -271,23 +271,23 @@ summary{cursor:pointer;font-weight:600}
 
 <section class="card" id="submit">
 <h2>Submit a candidate</h2>
-<p>Three routes into the catalogue, all of them screened identically.</p>
+<p>Three ways in. Every submission is read by a person on the team before anything is published — no automatic screening, no queue that decides by itself.</p>
 <div class="grid g3">
-<div><h3>You have coordinates</h3><p class="small">Send a position, a name and an email address. The form asks nothing else. Your candidate joins the screening queue within 15 minutes.</p><p><a class="btn soft" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Open the submission form</a></p></div>
-<div><h3>You know a published dipper</h3><p class="small">If a star with a deep aperiodic dip is already in the literature, send the reference. These enter as Tier 2 — catalogued, but marked as previously published.</p><p><a class="btn soft" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dsx.catalogue@gmail.com&amp;su=Literature%20reference%20for%20the%20catalogue&amp;body=Reference%20(ADS%20link%20or%20DOI)%3A%0AObject%3A%0ADip%20depth%20and%20duration%3A%0AYour%20name%3A" target="_blank" rel="noopener">Send a reference</a></p><p class="small">or write to <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p></div>
+<div><h3>You have coordinates</h3><p class="small">Send a position, your name and an email address. The form asks nothing else. Your candidate arrives directly in the review list and a person examines it: the position is checked against public data, then the record is published or declined. If it is accepted, you receive an e-mail with its catalogue id and its page link.</p><p><a class="btn soft" href="./formulaire.html">Open the submission form</a></p></div>
+<div><h3>You know a published dipper</h3><p class="small">If a star with a deep aperiodic dip is already in the literature, send the reference. These enter as Tier 2 — catalogued, but marked as previously published.</p><p><a class="btn soft" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=dsx.catalogue@gmail.com&amp;su=Literature%20reference%20for%20the%20catalogue&amp;body=Reference%20(ADS%20link%20or%20DOI)%3A%0AObject%3A%0ADip%20depth%20and%20duration%3A%0AYour%20name%3A" target="_blank" rel="noopener">Send a reference</a></p><p class="small">or write to <a href="/cdn-cgi/l/email-protection#debaada6f0bdbfaabfb2b1b9abbb9eb9b3bfb7b2f0bdb1b3"><span class="__cf_email__" data-cfemail="cda9beb5e3aeacb9aca1a2aab8a88daaa0aca4a1e3aea2a0">[email&#160;protected]</span></a></p></div>
 <div><h3>You recognise an object</h3><p class="small">Open any unclassified record and propose a type. If it is verified, your name appears on the record page as the proposer.</p><p><a class="btn soft" href="./catalogue.html?class=unclassified">Browse unclassified records</a></p></div>
 </div>
-<p class="small" style="margin-top:16px">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></p>
+<p class="small" style="margin-top:16px">Coordinator: <strong>Mokri Abdeljalil</strong> · <a href="/cdn-cgi/l/email-protection#b3d7c0cb9dd0d2c7d2dfdcd4c6d6f3d4ded2dadf9dd0dcde"><span class="__cf_email__" data-cfemail="600413184e030114010c0f07150520070d01090c4e030f0d">[email&#160;protected]</span></a></p>
 </section>
 </main>
 
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="/cdn-cgi/l/email-protection#d3b7a0abfdb0b2a7b2bfbcb4a6b693b4beb2babffdb0bcbe"><span class="__cf_email__" data-cfemail="e480979cca87859085888b839181a48389858d88ca878b89">[email&#160;protected]</span></a></div>
 <div>DOI <a href="https://doi.org/10.5281/zenodo.25583472">10.5281/zenodo.25583472</a> · version v1.4 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./method.html#privacy">privacy</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 </div></footer>
-<script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
 /* ---- DSX core: CSV load, search, helpers ---- */
 var DSX_CLASSES = ['unclassified','Young-star dust dip','VY Scl low state','RCB blue decline','Planetesimal debris','Other aperiodic dip'];
 var DSX_CLASSC = {'unclassified':'c0','Young-star dust dip':'c1','VY Scl low state':'c2','RCB blue decline':'c3','Planetesimal debris':'c4','Other aperiodic dip':'c5'};
@@ -415,5 +415,6 @@ document.getElementById('home-search').addEventListener('submit',function(e){
 })();
 
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f7994458f2204f',t:'MTc5ODE5OTExNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f7994458f2204f',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
