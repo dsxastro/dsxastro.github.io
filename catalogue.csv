@@ -1,2 +1,2 @@
 seq,id,ra,dec,dip_depth,dip_duration,depth_err,n_events,class,class_by,class_date,tier,score,verified_by,source,wise_excess,submitted_by,literature_discoverer,date,status
-DSX-2026-0001,DSX J180742.7-130204,271.928,-13.0345,0,0,0.077,0,unclassified,,,1,5,,ztf,,mokri djalil,,2026-12-24,accepted
+DSX-2026-0001,DSX J180742.7-130204,271.928,-13.0345,0,0,0.077,0,Planetesimal debris,dxd,2026-12-25,1,5,,ztf,,mokri djalil,xcdx,2026-12-24,accepted
