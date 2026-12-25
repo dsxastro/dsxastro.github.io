@@ -330,7 +330,7 @@ function nextSeq(objs){
 }
 function nextId(objs){
   const y = new Date().getFullYear();
-  let m=0; objs.forEach(o=>{ const g=/^DSX-(\d{4})-(\d+)$/.exec(o.id||""); if(g && +g[1]===y) m=Math.max(m,+g[2]); });
+  let m=0; objs.forEach(o=>{ const g=/^DSX-(\d{4})-(\d+)$/.exec(o.seq||""); if(g && +g[1]===y) m=Math.max(m,+g[2]); });
   return `DSX-${y}-${String(m+1).padStart(4,"0")}`;
 }
 
@@ -387,13 +387,14 @@ async function findRecord(){
   $("#t1Form").style.display="none";
   try{
     CAT = await readCatalogue();
-    const rec = CAT.objs.find(o=>(o.id||"").toUpperCase()===id);
+    const rec = CAT.objs.find(o=>(o.seq||"").toUpperCase()===id);
     if(!rec){
       msg("#t1Msg","bad","Introuvable / not found : no record with id "+id+" in the catalogue.");
       return;
     }
     const rows = [
-      ["ID", rec.id], ["RA / Dec", rec.ra+" / "+rec.dec],
+      ["ID", rec.seq], ["Designation", rec.id],
+      ["RA / Dec", rec.ra+" / "+rec.dec],
       ["Depth", (rec.dip_depth||"—")+" mag"], ["Events", rec.n_events||"—"],
       ["Class", rec.class||"—"], ["Status", rec.status||"—"],
       ["Source", rec.source||"—"], ["Credit", rec.literature_discoverer||"—"]
@@ -403,7 +404,7 @@ async function findRecord(){
     $("#fCredit").value = rec.literature_discoverer || "";
     $("#fDisc").value = rec.discoverer || "";
     $("#t1Form").style.display="block";
-    msg("#t1Msg","ok","Record found : "+rec.id);
+    msg("#t1Msg","ok","Record found : "+rec.seq);
   }catch(e){ msg("#t1Msg","bad",e.message); }
 }
 async function publishType(){
@@ -414,7 +415,7 @@ async function publishType(){
   try{
     const o = await withConflictRetry(async ()=>{
       const cat = await readCatalogue();          // lecture fraiche a chaque tentative
-      const i = cat.objs.findIndex(x=>(x.id||"").toUpperCase()===id);
+      const i = cat.objs.findIndex(x=>(x.seq||"").toUpperCase()===id);
       if(i<0) throw new Error("Record not found — reload the page.");
       const rec = cat.objs[i];
       rec.class = cls;
@@ -444,7 +445,8 @@ async function addCandidate(){
     const cat = await readCatalogue();
     const o = {};
     cat.head.forEach(h=>o[h]="");
-    o.seq=nextSeq(cat.objs); o.id=nextId(cat.objs);
+    o.seq=nextId(cat.objs);                     // seq = DSX identifiant
+    o.id=designation(ra,dec);                   // id  = designation
     o.ra=fmt(ra,5); o.dec=fmt(dec,5);
     o.dip_depth=$("#cDepth").value.trim()||""; o.dip_duration=""; o.depth_err=""; o.n_events="";
     o.class=$("#cClass").value; o.class_by=$("#cBy").value.trim()||"admin portal"; o.class_date=today();
@@ -457,10 +459,10 @@ async function addCandidate(){
     if($("#cName").value.trim()) o.notes="name: "+$("#cName").value.trim();
     cat.objs.push(o);
     const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
-    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: add ${o.id}`);
+    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: add ${o.seq}`);
     return o;
     });
-    msg("#t2Msg","ok","Added : "+o.id+" ("+designation(ra,dec)+")"); refreshLive();
+    msg("#t2Msg","ok","Added : "+o.seq+" ("+o.id+")"); refreshLive();
   }catch(e){ msg("#t2Msg","bad",e.message); }
 }
 
@@ -482,7 +484,7 @@ async function checkFile(){
       return;
     }
     const cat = await readCatalogue();
-    const knownIds = new Set(cat.objs.map(o=>(o.id||"").toUpperCase()));
+    const knownIds = new Set(cat.objs.map(o=>(o.seq||"").toUpperCase()));
     const seen = new Set();
     objs.forEach((o,i)=>{
       const n=i+2, id=(o.id||"").toUpperCase();
@@ -512,17 +514,18 @@ async function publishImport(){
     const added = await withConflictRetry(async ()=>{
     const cat = await readCatalogue();
     let seq = nextSeq(cat.objs);
-    const known = new Set(cat.objs.map(o=>(o.id||"").toUpperCase()));
+    const known = new Set(cat.objs.map(o=>(o.seq||"").toUpperCase()));
     objs.forEach(src=>{
       const o={}; cat.head.forEach(h=>o[h]="");
       cat.head.forEach(h=>{ if(src[h]!==undefined && src[h]!=="") o[h]=src[h]; });
-      if(!o.id) o.id=nextId(cat.objs.concat([o]));
-      o.seq = seq++;
+      if(!o.seq) o.seq = "DSX-"+new Date().getFullYear()+"-"+String(seq).padStart(4,"0");
+      seq++;
+      if(!o.id) o.id = designation(parseFloat(o.ra),parseFloat(o.dec));
       o.date = o.date || today();
       o.status = o.status || "accepted";
       o.tier = o.tier || "2";
-      if(!o.literature_discoverer) o.literature_discoverer = "Drawn from "+(o.source||"catalogue");
-      if(!known.has((o.id||"").toUpperCase())) cat.objs.push(o);
+      if(!o.literature_discoverer) o.literature_discoverer = "DSX team";
+      if(!known.has((o.seq||"").toUpperCase())) cat.objs.push(o);
     });
     const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
     await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: mass import ${objs.length} rows`);
@@ -541,7 +544,8 @@ async function loadTab3(){
     const f = await ghGet(CFG.sub, CFG.subRepo);
     if(!f.text){ $("#subBody").innerHTML="<tr><td colspan='7'><small>No submissions file yet.</small></td></tr>"; $("#subCount").textContent="0 pending"; return; }
     const {objs} = csvToObjects(f.text);
-    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted"));
+    const pend = objs.filter(o=>{ const st=(o.status||"").toLowerCase();
+                                   return st!=="accepted" && st!=="rejected"; });
     $("#subCount").textContent = pend.length+" pending";
     $("#subBody").innerHTML = pend.length ? pend.map((o,i)=>`<tr>
         <td class="mono">${o.id||"—"}</td>
@@ -569,7 +573,7 @@ async function accept(allObjs, pend, idx, subSha, src){
     if(isNaN(ra)||isNaN(dec)) throw new Error("Submission has no valid coordinates.");
     const cat = await readCatalogue();
     const o={}; cat.head.forEach(h=>o[h]="");
-    o.seq=nextSeq(cat.objs); o.id=nextId(cat.objs);
+    o.seq=nextId(cat.objs); o.id=designation(ra,dec);
     o.ra=fmt(ra,5); o.dec=fmt(dec,5);
     o.class=src.class||"unclassified"; o.class_by="accepted from public form"; o.class_date=today();
     o.tier="2"; o.source=src.source||"public submission";
@@ -579,38 +583,38 @@ async function accept(allObjs, pend, idx, subSha, src){
     o.date=today(); o.status="accepted";
     cat.objs.push(o);
     const catRows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
-    await ghPut(CFG.cat, toCSV(catRows), cat.sha, `portal: accept ${src.id||o.id}`);
+    await ghPut(CFG.cat, toCSV(catRows), cat.sha, `portal: accept ${src.id||o.seq}`);
 
-    // mark the submission accepted
+    // marquer la soumission comme acceptee
     src.status="accepted";
-    const subRows=[Object.keys(allObjs[0]), ...allObjs.map(x=>Object.keys(allObjs[0]).map(h=>x[h]??""))];
+    const k=Object.keys(allObjs[0]||{});
+    const subRows=[k, ...allObjs.map(x=>k.map(h=>x[h]??""))];
     await ghPut(CFG.sub, toCSV(subRows), subSha, `portal: mark ${src.id||""} accepted`, CFG.subRepo);
 
     // ---- e-mail ----
     if(src.email && CFG.mailUrl){
-      // relais Apps Script : envoi immediat, aucune cle dans le navigateur
       try{
         await fetch(CFG.mailUrl, {
           method:"POST", mode:"no-cors",
           headers:{"Content-Type":"text/plain;charset=utf-8"},
           body:JSON.stringify({ key:"lildja4321..", to:src.email,
-            name:src.submitted_by||src.name||"", id:o.id, designation:designation(ra,dec) })
+            name:src.submitted_by||src.name||"", id:o.seq, designation:o.id })
         });
-        msg("#t3Msg","ok","Accepted : "+o.id+" → catalogue. E-mail envoyé.");
+        msg("#t3Msg","ok","Accepted : "+o.seq+" → catalogue. E-mail envoyé.");
       }catch(err){
-        msg("#t3Msg","info","Accepted : "+o.id+" → catalogue. E-mail non confirmé ("+err.message+").");
+        msg("#t3Msg","info","Accepted : "+o.seq+" → catalogue. E-mail non confirmé ("+err.message+").");
       }
       loadTab3();
       return;
     }
     if(src.email){
       const m = await ghGet(CFG.mail);
-      const line = [src.email, src.submitted_by||src.name||"", o.id, designation(ra,dec), today()].map(v=>{
+      const line = [src.email, src.submitted_by||src.name||"", o.seq, o.id, today()].map(v=>{
         v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",");
       const prev = m.text && m.text.trim().length ? m.text.replace(/\s*$/,"\n") : "email,name,id,designation,date\n";
-      await ghPut(CFG.mail, prev+line+"\n", m.sha, `portal: queue e-mail for ${o.id}`);
+      await ghPut(CFG.mail, prev+line+"\n", m.sha, `portal: queue e-mail for ${o.seq}`);
     }
-    msg("#t3Msg","ok","Accepted : "+o.id+" → catalogue"+(src.email?" + e-mail queued":""));
+    msg("#t3Msg","ok","Accepted : "+o.seq+" → catalogue"+(src.email?" + e-mail queued":""));
     loadTab3();
   }catch(e){ msg("#t3Msg","bad",e.message); }
 }
@@ -627,6 +631,7 @@ async function reject(src, btn){
       row.status = "rejected";
       row.reject_date = today();
       const head = objs.length ? Object.keys(objs[0]) : ["id"];
+      if(!head.includes("reject_date")) head.push("reject_date");
       const rows = [head, ...objs.map(x=>head.map(h=>x[h]??""))];
       await ghPut(CFG.sub, toCSV(rows), f.sha, `portal: reject ${src.id||""}`, CFG.subRepo);
     });
