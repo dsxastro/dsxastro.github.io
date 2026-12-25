@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DSX · Admin portal</title>
+<style>
+  :root{--bg:#0b1020;--card:#151d33;--line:#27304d;--txt:#e8ecf7;--dim:#8b96b3;--acc:#4f8cff;--ok:#22c55e;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  h1{font-size:16px;margin:0;letter-spacing:.5px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+  label{display:block;font-size:12px;color:var(--dim);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.5px}
+  input,select,textarea,button{font:inherit;color:var(--txt);background:#0f1730;border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
+  input[type=file]{padding:7px}
+  button{cursor:pointer;background:var(--acc);border:none;font-weight:600;color:#fff}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--dim)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tabs button{width:auto;background:transparent;border:1px solid var(--line);color:var(--dim);font-weight:500}
+  .tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:700px){.grid{grid-template-columns:1fr}}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:11px;text-transform:uppercase}
+  .msg{padding:10px 12px;border-radius:8px;margin-top:12px;font-size:13px;display:none}
+  .msg.ok{display:block;background:#0d2b18;border:1px solid #1d6b39;color:#8ef0b3}
+  .msg.bad{display:block;background:#2b0d0d;border:1px solid #6b1d1d;color:#f0a0a0}
+  .msg.info{display:block;background:#0d1b2b;border:1px solid #1d4a6b;color:#a0d0f0}
+  .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  .pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;border:1px solid var(--line);color:var(--dim)}
+  .row{display:flex;gap:10px;align-items:center}
+  .row>*{flex:1}
+  .row .auto{flex:0 0 auto;width:auto}
+  small{color:var(--dim)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DSX · ADMIN PORTAL</h1>
+  <span class="pill" id="connPill">not connected</span>
+  <span style="flex:1"></span>
+  <button class="ghost auto" id="btnSettings" style="width:auto;padding:6px 12px">Settings</button>
+  <button class="ghost auto" id="btnLock" style="width:auto;padding:6px 12px">Lock</button>
+</header>
+
+<div class="wrap">
+
+  <!-- ============ LOGIN ============ -->
+  <div id="login" class="card" style="max-width:420px;margin:60px auto">
+    <h2 style="margin:0 0 4px;font-size:15px">Private access</h2>
+    <small>Enter the portal password.</small>
+    <label>Password</label>
+    <input type="password" id="pwd" autocomplete="off">
+    <div style="margin-top:14px"><button id="btnLogin">Unlock</button></div>
+    <div class="msg bad" id="loginMsg"></div>
+  </div>
+
+  <!-- ============ SETTINGS ============ -->
+  <div id="settings" class="card" style="display:none">
+    <h2 style="margin:0 0 10px;font-size:15px">GitHub connection</h2>
+    <small>The token is stored <b>only in this browser</b> (localStorage). It is never written to the repository.</small>
+    <div class="grid">
+      <div><label>Owner / repo</label><input id="cfgRepo" placeholder="dsxastro/dsxastro.github.io"></div>
+      <div><label>Branch</label><input id="cfgBranch" placeholder="main"></div>
+      <div><label>Catalogue path</label><input id="cfgCat" placeholder="catalogue.csv"></div>
+      <div><label>Submissions path</label><input id="cfgSub" placeholder="soumissions.csv"></div>
+      <div><label>Email queue path</label><input id="cfgMail" placeholder="queue/emails.csv"></div>
+      <div><label>Fine-grained token (contents: read &amp; write)</label><input id="cfgTok" type="password" placeholder="github_pat_..."></div>
+      <div style="grid-column:1/-1"><label>Mail relay URL (Apps Script /exec)</label><input id="cfgMailUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="btnSaveCfg">Save &amp; test</button>
+      <button class="ghost" id="btnTestCfg" style="width:auto;padding:9px 16px">Test only</button>
+    </div>
+    <div class="msg" id="cfgMsg"></div>
+  </div>
+
+  <!-- ============ TABS ============ -->
+  <div id="app" style="display:none">
+    <div class="tabs">
+      <button data-tab="t1" class="on">1 · Submit type</button>
+      <button data-tab="t2">2 · Submit candidate</button>
+      <button data-tab="t3">3 · Acceptance</button>
+    </div>
+
+    <!-- ---------- TAB 1 ---------- -->
+    <section id="t1" class="card">
+      <h2 style="margin:0 0 4px;font-size:15px">Submit type</h2>
+      <small>Find a record by its exact DSX id, set its class and its credit, publish.</small>
+      <div class="row" style="margin-top:12px">
+        <input id="qId" placeholder="DSX-2026-0042" class="mono">
+        <button class="auto" id="btnFind" style="width:auto;padding:9px 18px">Find</button>
+      </div>
+      <div class="msg" id="t1Msg"></div>
+
+      <div id="t1Form" style="display:none;margin-top:12px">
+        <table><tbody id="t1Info"></tbody></table>
+        <div class="grid">
+          <div>
+            <label>Class (one of the six)</label>
+            <select id="fClass">
+              <option>unclassified</option>
+              <option>Young-star dust dip</option>
+              <option>VY Scl low state</option>
+              <option>RCB blue decline</option>
+              <option>Planetesimal debris</option>
+              <option>Other aperiodic dip</option>
+            </select>
+          </div>
+          <div><label>Credit · discoverer name</label><input id="fCredit" placeholder="AAVSO VSX (Watson+ 2006)"></div>
+          <div><label>Classified / verified by</label><input id="fBy" placeholder="your name"></div>
+          <div><label>Extra note (optional)</label><input id="fNote" placeholder="free text"></div>
+        </div>
+        <div style="margin-top:14px"><button id="btnPublishType">Publish to catalogue</button></div>
+      </div>
+    </section>
+
+    <!-- ---------- TAB 2 ---------- -->
+    <section id="t2" class="card" style="display:none">
+      <h2 style="margin:0 0 4px;font-size:15px">Submit candidate</h2>
+      <small>Adds a record straight to the catalogue. No verification step.</small>
+      <div class="grid">
+        <div><label>RA (deg, J2000)</label><input id="cRa" placeholder="83.75054" class="mono"></div>
+        <div><label>Dec (deg, J2000)</label><input id="cDec" placeholder="-5.42151" class="mono"></div>
+        <div><label>Name (optional)</label><input id="cName" placeholder="V0712 Per"></div>
+        <div><label>Class</label>
+          <select id="cClass">
+            <option>unclassified</option><option>Young-star dust dip</option><option>VY Scl low state</option>
+            <option>RCB blue decline</option><option>Planetesimal debris</option><option>Other aperiodic dip</option>
+          </select>
+        </div>
+        <div><label>Credit · discoverer</label><input id="cCredit" placeholder="Drawn from VSX V0712 Per"></div>
+        <div><label>Submitted by</label><input id="cBy" placeholder="your name"></div>
+        <div><label>Dip depth (mag, optional)</label><input id="cDepth" placeholder="1.32"></div>
+        <div><label>Source label</label><input id="cSource" placeholder="VSX / Gaia DR3"></div>
+      </div>
+      <div style="margin-top:14px"><button id="btnAddCand">Add to catalogue</button></div>
+      <div class="msg" id="t2Msg"></div>
+
+      <hr style="border:none;border-top:1px solid var(--line);margin:22px 0">
+      <h3 style="font-size:14px;margin:0 0 4px">Mass import (CSV)</h3>
+      <small>Checks the file against the catalogue <b>before</b> publishing. A mismatch aborts the upload.</small>
+      <label>Choose a .csv file</label>
+      <input type="file" id="csvFile" accept=".csv">
+      <div class="row" style="margin-top:12px">
+        <button class="ghost auto" id="btnCheck" style="width:auto;padding:9px 16px">Check file</button>
+        <button class="auto" id="btnImport" style="width:auto;padding:9px 18px" disabled>Publish</button>
+      </div>
+      <div class="msg" id="impMsg"></div>
+      <div id="impDetail" style="margin-top:12px"></div>
+    </section>
+
+    <!-- ---------- TAB 3 ---------- -->
+    <section id="t3" class="card" style="display:none">
+      <h2 style="margin:0 0 4px;font-size:15px">Acceptance</h2>
+      <small>Public submissions. Accepting publishes the record and queues a confirmation e-mail.</small>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost auto" id="btnReloadSub" style="width:auto;padding:9px 16px">Reload</button>
+        <span class="pill" id="subCount">0 pending</span>
+      </div>
+      <div class="msg" id="t3Msg"></div>
+      <div style="margin-top:12px;overflow:auto"><table>
+        <thead><tr><th>ID</th><th>RA / Dec</th><th>Submitted by</th><th>E-mail</th><th>Note</th><th></th></tr></thead>
+        <tbody id="subBody"></tbody>
+      </table></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DSX ADMIN PORTAL — single-file app
+   Security model (read this):
+   - The password gate runs in the browser. It keeps honest people
+     out; it is NOT the real lock (the page source is public).
+   - The REAL lock is the fine-grained GitHub token, stored only in
+     this browser, with "contents: read & write" on this one repo.
+     No token in the repo  =>  nobody can write, whatever they read.
+   ============================================================ */
+
+const PWD_SHA256 = "5d879c1bba2711903f4d570439890c938efa9aa15ad09e1363ef87820fda1c8f";
+
+const CFG = { owner:"dsxastro", repo:"dsxastro.github.io", branch:"main",
+              cat:"catalogue.csv", sub:"soumissions.csv", mail:"queue/emails.csv", tok:"", mailUrl:"" };
+
+const $ = s => document.querySelector(s);
+const CFGKEY = "dsx.cfg.v1", AUTHKEY = "dsx.unlocked";
+
+function loadCfg(){
+  try{ Object.assign(CFG, JSON.parse(localStorage.getItem(CFGKEY)||"{}")); }catch(e){}
+  $("#cfgRepo").value   = CFG.owner+"/"+CFG.repo;
+  $("#cfgBranch").value = CFG.branch;
+  $("#cfgCat").value    = CFG.cat;
+  $("#cfgSub").value    = CFG.sub;
+  $("#cfgMail").value   = CFG.mail;
+  $("#cfgTok").value    = "";
+  $("#cfgMailUrl").value = CFG.mailUrl || "";
+}
+function saveCfg(){
+  const r = $("#cfgRepo").value.trim().split("/");
+  if(r.length===2){ CFG.owner=r[0].trim(); CFG.repo=r[1].trim(); }
+  CFG.branch = $("#cfgBranch").value.trim() || "main";
+  CFG.cat  = $("#cfgCat").value.trim()  || "catalogue.csv";
+  CFG.sub  = $("#cfgSub").value.trim()  || "soumissions.csv";
+  CFG.mail = $("#cfgMail").value.trim() || "queue/emails.csv";
+  const t = $("#cfgTok").value.trim();
+  if(t) CFG.tok = t;
+  CFG.mailUrl = $("#cfgMailUrl").value.trim();
+  localStorage.setItem(CFGKEY, JSON.stringify(CFG));
+}
+
+/* ---------- messages ---------- */
+function msg(sel, kind, text){
+  const el = $(sel); el.className = "msg "+kind; el.textContent = text;
+  if(kind==="ok"||kind==="info") setTimeout(()=>{ if(el.textContent===text) el.className="msg"; }, 6000);
+}
+
+/* ---------- sha256 (for the password gate) ---------- */
+async function sha256(s){
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+/* ---------- GitHub API ---------- */
+const API = () => `https://api.github.com/repos/${CFG.owner}/${CFG.repo}/contents/`;
+const HDR = () => ({ "Authorization":"Bearer "+CFG.tok, "Accept":"application/vnd.github+json" });
+
+async function ghGet(path){
+  const r = await fetch(API()+path+"?ref="+encodeURIComponent(CFG.branch), { headers:HDR(), cache:"no-store" });
+  if(r.status===404) return { text:"", sha:null };
+  if(!r.ok) throw new Error("GitHub "+r.status+" ("+path+")");
+  const j = await r.json();
+  const text = new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")), c=>c.charCodeAt(0)));
+  return { text, sha:j.sha };
+}
+async function ghPut(path, text, sha, message){
+  const body = { message: message||("portal: update "+path), content: b64utf8(text), branch: CFG.branch };
+  if(sha) body.sha = sha;
+  const r = await fetch(API()+path, { method:"PUT", headers:HDR(), body: JSON.stringify(body) });
+  if(!r.ok){ const t = await r.text(); throw new Error("GitHub "+r.status+" — "+t.slice(0,200)); }
+  return r.json();
+}
+function b64utf8(str){
+  const bytes = new TextEncoder().encode(str); let bin="";
+  bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return btoa(bin);
+}
+
+/* ---------- CSV helpers (RFC4180-ish) ---------- */
+function parseCSV(text){
+  const rows=[]; let row=[], f="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){f+='"';i++;} else q=false; }
+      else f+=c;
+    }else{
+      if(c==='"') q=true;
+      else if(c===","){ row.push(f); f=""; }
+      else if(c==="\n"){ row.push(f); rows.push(row); row=[]; f=""; }
+      else if(c==="\r"){}
+      else f+=c;
+    }
+  }
+  if(f.length||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r=>r.length>1 || (r.length===1 && r[0]!==""));
+}
+function toCSV(rows){
+  const esc = v => { v=(v===undefined||v===null)?"":String(v);
+    return /[",\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  return rows.map(r=>r.map(esc).join(",")).join("\n")+"\n";
+}
+function csvToObjects(text){
+  const rows = parseCSV(text); if(!rows.length) return {head:[],objs:[]};
+  const head = rows[0].map(h=>h.trim());
+  const objs = rows.slice(1).map(r=>{ const o={}; head.forEach((h,i)=>o[h]=(r[i]??"").trim()); return o; });
+  return {head, objs};
+}
+
+/* ---------- astronomy helpers ---------- */
+function fmt(v,n){ return Number(v).toFixed(n); }
+function designation(ra,dec){
+  const t = ra/15*3600;
+  let hh=Math.floor(t/3600), mm=Math.floor((t-hh*3600)/60), ss=+(t-hh*3600-mm*60).toFixed(1);
+  if(ss>=60){ss=0;mm++;} if(mm>=60){mm=0;hh=(hh+1)%24;}
+  const s = dec>=0?"+":"-", d=Math.abs(dec);
+  let dd=Math.floor(d), dm=Math.floor((d-dd)*60), ds=Math.round((d-dd-dm/60)*3600);
+  if(ds>=60){ds=0;dm++;} if(dm>=60){dm=0;dd++;}
+  return `DSX J${String(hh).padStart(2,"0")}${String(mm).padStart(2,"0")}${String(ss).padStart(4,"0")}${s}${String(dd).padStart(2,"0")}${String(dm).padStart(2,"0")}${String(ds).padStart(2,"0")}`;
+}
+const CAT_HEAD = ["seq","id","ra","dec","dip_depth","dip_duration","depth_err","n_events","class","class_by","class_date","tier","score","verified_by","source","wise_excess","submitted_by","literature_discoverer","date","status"];
+const today = () => new Date().toISOString().slice(0,10);
+
+async function readCatalogue(){
+  const f = await ghGet(CFG.cat);
+  const {head, objs} = csvToObjects(f.text);
+  return { head: head.length?head:CAT_HEAD, objs, sha:f.sha, raw:f.text };
+}
+function nextSeq(objs){
+  let m=0; objs.forEach(o=>{ const n=parseInt(o.seq,10); if(!isNaN(n)&&n>m) m=n; });
+  return m+1;
+}
+function nextId(objs){
+  const y = new Date().getFullYear();
+  let m=0; objs.forEach(o=>{ const g=/^DSX-(\d{4})-(\d+)$/.exec(o.id||""); if(g && +g[1]===y) m=Math.max(m,+g[2]); });
+  return `DSX-${y}-${String(m+1).padStart(4,"0")}`;
+}
+
+/* ============================================================
+   LOGIN
+   ============================================================ */
+async function unlock(){
+  const v = $("#pwd").value;
+  if(!v){ msg("#loginMsg","bad","Enter the password."); return; }
+  const h = await sha256(v);
+  if(h === PWD_SHA256){
+    sessionStorage.setItem(AUTHKEY,"1");
+    $("#login").style.display="none";
+    $("#settings").style.display = CFG.tok ? "none" : "block";
+    $("#app").style.display = "block";
+    refreshPill();
+    if(CFG.tok) loadTab3();
+  }else{
+    msg("#loginMsg","bad","Wrong password.");
+  }
+}
+function refreshPill(){
+  const p=$("#connPill");
+  p.textContent = CFG.tok ? "connected · "+CFG.owner+"/"+CFG.repo : "not connected";
+  p.style.color = CFG.tok ? "var(--ok)" : "var(--dim)";
+}
+
+/* ============================================================
+   TAB 1 — submit type
+   ============================================================ */
+let CAT = null;
+async function findRecord(){
+  const id = $("#qId").value.trim().toUpperCase();
+  if(!id){ msg("#t1Msg","bad","Enter a DSX id."); return; }
+  $("#t1Form").style.display="none";
+  try{
+    CAT = await readCatalogue();
+    const rec = CAT.objs.find(o=>(o.id||"").toUpperCase()===id);
+    if(!rec){
+      msg("#t1Msg","bad","Introuvable / not found : no record with id "+id+" in the catalogue.");
+      return;
+    }
+    const rows = [
+      ["ID", rec.id], ["RA / Dec", rec.ra+" / "+rec.dec],
+      ["Depth", (rec.dip_depth||"—")+" mag"], ["Events", rec.n_events||"—"],
+      ["Class", rec.class||"—"], ["Status", rec.status||"—"],
+      ["Source", rec.source||"—"], ["Credit", rec.literature_discoverer||"—"]
+    ];
+    $("#t1Info").innerHTML = rows.map(r=>`<tr><th style="width:140px">${r[0]}</th><td class="mono">${r[1]}</td></tr>`).join("");
+    $("#fClass").value = rec.class || "unclassified";
+    $("#fCredit").value = rec.literature_discoverer || "";
+    $("#t1Form").style.display="block";
+    msg("#t1Msg","ok","Record found : "+rec.id);
+  }catch(e){ msg("#t1Msg","bad",e.message); }
+}
+async function publishType(){
+  const id = $("#qId").value.trim().toUpperCase();
+  try{
+    const cat = CAT || await readCatalogue();
+    const i = cat.objs.findIndex(o=>(o.id||"").toUpperCase()===id);
+    if(i<0){ msg("#t1Msg","bad","Record vanished — reload."); return; }
+    const o = cat.objs[i];
+    o.class = $("#fClass").value;
+    o.class_by = $("#fBy").value.trim() || o.class_by || "admin portal";
+    o.class_date = today();
+    if($("#fCredit").value.trim()) o.literature_discoverer = $("#fCredit").value.trim();
+    if($("#fNote").value.trim()) o.notes = $("#fNote").value.trim();
+    o.status = o.status || "accepted";
+    const rows = [cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
+    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: class ${id}`);
+    CAT = null;
+    msg("#t1Msg","ok","Published : "+id+" → "+o.class);
+  }catch(e){ msg("#t1Msg","bad",e.message); }
+}
+
+/* ============================================================
+   TAB 2 — submit candidate + mass import
+   ============================================================ */
+async function addCandidate(){
+  const ra=parseFloat($("#cRa").value), dec=parseFloat($("#cDec").value);
+  if(isNaN(ra)||isNaN(dec)||ra<0||ra>=360||dec<-90||dec>90){ msg("#t2Msg","bad","Invalid RA/Dec."); return; }
+  try{
+    const cat = await readCatalogue();
+    const o = {};
+    cat.head.forEach(h=>o[h]="");
+    o.seq=nextSeq(cat.objs); o.id=nextId(cat.objs);
+    o.ra=fmt(ra,5); o.dec=fmt(dec,5);
+    o.dip_depth=$("#cDepth").value.trim()||""; o.dip_duration=""; o.depth_err=""; o.n_events="";
+    o.class=$("#cClass").value; o.class_by=$("#cBy").value.trim()||"admin portal"; o.class_date=today();
+    o.tier="2"; o.score=""; o.verified_by="";
+    o.source=$("#cSource").value.trim()||"manual"; o.wise_excess="";
+    o.submitted_by=$("#cBy").value.trim()||"DSX team";
+    o.literature_discoverer=$("#cCredit").value.trim()||"unknown";
+    o.date=today(); o.status="accepted";
+    if($("#cName").value.trim()) o.notes="name: "+$("#cName").value.trim();
+    cat.objs.push(o);
+    const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
+    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: add ${o.id}`);
+    msg("#t2Msg","ok","Added : "+o.id+" ("+designation(ra,dec)+")");
+  }catch(e){ msg("#t2Msg","bad",e.message); }
+}
+
+let IMPORT=null;
+async function checkFile(){
+  const f = $("#csvFile").files[0];
+  if(!f){ msg("#impMsg","bad","Choose a CSV file first."); return; }
+  $("#impDetail").innerHTML=""; $("#btnImport").disabled=true; IMPORT=null;
+  try{
+    const text = await f.text();
+    const {head, objs} = csvToObjects(text);
+    if(!head.length){ msg("#impMsg","bad","Empty or unreadable file."); return; }
+
+    const problems=[], missing=[], unknownId=[], badDesig=[], dupIn=[];
+    ["id","ra","dec"].forEach(c=>{ if(!head.includes(c)) missing.push(c); });
+    if(missing.length){
+      msg("#impMsg","bad","Cannot upload : missing column(s) "+missing.join(", ")+".");
+      $("#impDetail").innerHTML="<small>Required header : id, ra, dec. Optional : class, dip_depth, literature_discoverer, source.</small>";
+      return;
+    }
+    const cat = await readCatalogue();
+    const knownIds = new Set(cat.objs.map(o=>(o.id||"").toUpperCase()));
+    const seen = new Set();
+    objs.forEach((o,i)=>{
+      const n=i+2, id=(o.id||"").toUpperCase();
+      if(!id) problems.push(`line ${n} : empty id`);
+      if(!o.ra||!o.dec||isNaN(parseFloat(o.ra))||isNaN(parseFloat(o.dec))) problems.push(`line ${n} : bad ra/dec`);
+      const d = designation(parseFloat(o.ra),parseFloat(o.dec));
+      if(o.designation && o.designation.trim() && o.designation.trim()!==d) badDesig.push(`line ${n} : ${o.designation} ≠ ${d}`);
+      if(knownIds.has(id)) unknownId.push(`line ${n} : ${id} already in catalogue`);
+      if(seen.has(id)) dupIn.push(`line ${n} : ${id} twice in the file`);
+      seen.add(id);
+    });
+    const all=[...problems,...badDesig,...unknownId,...dupIn].slice(0,40);
+    if(all.length){
+      msg("#impMsg","bad",`Cannot upload : ${problems.length+badDesig.length+unknownId.length+dupIn.length} problem(s).`);
+      $("#impDetail").innerHTML = "<ul class='mono'>"+all.map(x=>`<li>${x}</li>`).join("")+"</ul>";
+      return;
+    }
+    IMPORT = {head, objs, sha:cat.sha, cat};
+    msg("#impMsg","ok",`File OK : ${objs.length} row(s), every designation verified, no duplicate id. Ready to publish.`);
+    $("#btnImport").disabled=false;
+  }catch(e){ msg("#impMsg","bad",e.message); }
+}
+async function publishImport(){
+  if(!IMPORT){ msg("#impMsg","bad","Run the check first."); return; }
+  try{
+    const {head, objs, cat} = IMPORT;
+    let seq = nextSeq(cat.objs);
+    objs.forEach(src=>{
+      const o={}; cat.head.forEach(h=>o[h]="");
+      cat.head.forEach(h=>{ if(src[h]!==undefined && src[h]!=="") o[h]=src[h]; });
+      if(!o.id) o.id=nextId(cat.objs.concat([o]));
+      o.seq = seq++;
+      o.date = o.date || today();
+      o.status = o.status || "accepted";
+      o.tier = o.tier || "2";
+      if(!o.literature_discoverer) o.literature_discoverer = "Drawn from "+(o.source||"catalogue");
+      cat.objs.push(o);
+    });
+    const rows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
+    await ghPut(CFG.cat, toCSV(rows), cat.sha, `portal: mass import ${objs.length} rows`);
+    msg("#impMsg","ok",`Published : ${objs.length} record(s) added to the catalogue.`);
+    $("#btnImport").disabled=true; IMPORT=null;
+  }catch(e){ msg("#impMsg","bad",e.message); }
+}
+
+/* ============================================================
+   TAB 3 — acceptance
+   ============================================================ */
+async function loadTab3(){
+  try{
+    const f = await ghGet(CFG.sub);
+    if(!f.text){ $("#subBody").innerHTML="<tr><td colspan='6'><small>No submissions file yet.</small></td></tr>"; $("#subCount").textContent="0 pending"; return; }
+    const {objs} = csvToObjects(f.text);
+    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted"));
+    $("#subCount").textContent = pend.length+" pending";
+    $("#subBody").innerHTML = pend.length ? pend.map((o,i)=>`<tr>
+        <td class="mono">${o.id||"—"}</td>
+        <td class="mono">${(o.ra||"")+" / "+(o.dec||"")}</td>
+        <td>${o.submitted_by||o.name||"—"}</td>
+        <td class="mono">${o.email||"—"}</td>
+        <td><small>${(o.notes||"").slice(0,90)}</small></td>
+        <td><button style="width:auto;padding:6px 12px" data-acc="${i}">Accept</button></td>
+      </tr>`).join("") : "<tr><td colspan='6'><small>Nothing pending.</small></td></tr>";
+    $("#subBody").querySelectorAll("[data-acc]").forEach(b=>{
+      b.onclick = ()=> accept(objs, pend, +b.dataset.acc, f.sha, pend[+b.dataset.acc]);
+    });
+  }catch(e){ msg("#t3Msg","bad",e.message); }
+}
+async function accept(allObjs, pend, idx, subSha, src){
+  try{
+    const ra=parseFloat(src.ra), dec=parseFloat(src.dec);
+    if(isNaN(ra)||isNaN(dec)) throw new Error("Submission has no valid coordinates.");
+    const cat = await readCatalogue();
+    const o={}; cat.head.forEach(h=>o[h]="");
+    o.seq=nextSeq(cat.objs); o.id=nextId(cat.objs);
+    o.ra=fmt(ra,5); o.dec=fmt(dec,5);
+    o.class=src.class||"unclassified"; o.class_by="accepted from public form"; o.class_date=today();
+    o.tier="2"; o.source=src.source||"public submission";
+    o.submitted_by=src.submitted_by||src.name||"public";
+    o.literature_discoverer=src.literature_discoverer||"public submission";
+    o.date=today(); o.status="accepted";
+    cat.objs.push(o);
+    const catRows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
+    await ghPut(CFG.cat, toCSV(catRows), cat.sha, `portal: accept ${src.id||o.id}`);
+
+    // mark the submission accepted
+    src.status="accepted";
+    const subRows=[Object.keys(allObjs[0]), ...allObjs.map(x=>Object.keys(allObjs[0]).map(h=>x[h]??""))];
+    await ghPut(CFG.sub, toCSV(subRows), subSha, `portal: mark ${src.id||""} accepted`);
+
+    // ---- e-mail ----
+    if(src.email && CFG.mailUrl){
+      try{
+        await fetch(CFG.mailUrl, {
+          method:"POST", mode:"no-cors",
+          headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body:JSON.stringify({ key:"lildja4321..", to:src.email,
+            name:src.submitted_by||src.name||"", id:o.id, designation:designation(ra,dec) })
+        });
+        msg("#t3Msg","ok","Accepted : "+o.id+" → catalogue. E-mail envoyé.");
+      }catch(err){
+        msg("#t3Msg","info","Accepted : "+o.id+" → catalogue. E-mail non confirmé ("+err.message+").");
+      }
+      loadTab3();
+      return;
+    }
+    if(src.email){
+      const m = await ghGet(CFG.mail);
+      const line = [src.email, src.submitted_by||src.name||"", o.id, designation(ra,dec), today()].map(v=>{
+        v=String(v??""); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(",");
+      const prev = m.text && m.text.trim().length ? m.text.replace(/\s*$/,"\n") : "email,name,id,designation,date\n";
+      await ghPut(CFG.mail, prev+line+"\n", m.sha, `portal: queue e-mail for ${o.id}`);
+    }
+    msg("#t3Msg","ok","Accepted : "+o.id+" → catalogue"+(src.email?" + e-mail queued":""));
+    loadTab3();
+  }catch(e){ msg("#t3Msg","bad",e.message); }
+}
+
+/* ============================================================
+   WIRING
+   ============================================================ */
+document.addEventListener("DOMContentLoaded", ()=>{
+  loadCfg();
+  $("#btnLogin").onclick = unlock;
+  $("#pwd").addEventListener("keydown", e=>{ if(e.key==="Enter") unlock(); });
+  $("#btnLock").onclick = ()=>{ sessionStorage.removeItem(AUTHKEY); location.reload(); };
+  $("#btnSettings").onclick = ()=> { const s=$("#settings"); s.style.display = s.style.display==="none"?"block":"none"; };
+  $("#btnSaveCfg").onclick = async ()=>{ saveCfg(); refreshPill(); await testConn(); };
+  $("#btnTestCfg").onclick = async ()=>{ saveCfg(); await testConn(); };
+  $("#btnFind").onclick = findRecord;
+  $("#qId").addEventListener("keydown", e=>{ if(e.key==="Enter") findRecord(); });
+  $("#btnPublishType").onclick = publishType;
+  $("#btnAddCand").onclick = addCandidate;
+  $("#btnCheck").onclick = checkFile;
+  $("#btnImport").onclick = publishImport;
+  $("#btnReloadSub").onclick = loadTab3;
+
+  document.querySelectorAll(".tabs button").forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("on"));
+      b.classList.add("on");
+      ["t1","t2","t3"].forEach(t=>$("#"+t).style.display = (t===b.dataset.tab)?"block":"none");
+      if(b.dataset.tab==="t3") loadTab3();
+    };
+  });
+
+  if(sessionStorage.getItem(AUTHKEY)==="1"){
+    $("#login").style.display="none";
+    $("#settings").style.display = CFG.tok ? "none" : "block";
+    $("#app").style.display="block";
+    refreshPill(); if(CFG.tok) loadTab3();
+  }
+});
+
+async function testConn(){
+  try{
+    await readCatalogue();
+    msg("#cfgMsg","ok","Connection OK — catalogue.csv readable.");
+    refreshPill();
+    $("#settings").style.display="none";
+  }catch(e){ msg("#cfgMsg","bad","Connection failed : "+e.message); }
+}
+</script>
+</body>
+</html>
