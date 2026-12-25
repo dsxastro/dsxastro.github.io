@@ -280,13 +280,13 @@ function rowHtml(r,d){
   +'<td class="n">'+esc(r.id)+'</td>'
   +'<td><span class="pill">'+clsChip(className(r))+(className(r)==='unclassified'?'Unknown':esc(className(r)))+'</span></td>'
   +'<td class="n">'+(r.depth?r.depth.toFixed(2)+' mag':'—')+'</td>'
-  +'<td class="n">'+(r.dur?r.dur.toFixed(1)+' d':'—')+'</td>'
-  +(d!==null&&d!==undefined?'<td class="n">'+d.toFixed(1)+'″</td>':'<td class="n">Tier '+esc(r.tier||'—')+'</td>')
+  +'<td class="n">'+(isFinite(r.score)?r.score.toFixed(1)+' / 10':'—')+'</td>'
+  +(d!==null&&d!==undefined?'<td class="n">'+d.toFixed(1)+'″</td>':'<td class="n">—</td>')
   +'</tr>';
 }
 function tableHtml(rows,withSep){
   if(!rows.length)return '';
-  return '<table class="rows"><thead><tr><th>Record</th><th>Designation</th><th>Type</th><th>Depth</th><th>Duration</th><th>'+(withSep?'Distance':'Tier')+'</th></tr></thead><tbody>'
+  return '<table class="rows"><thead><tr><th>Record</th><th>Designation</th><th>Type</th><th>Depth</th><th>Internal quality</th><th>'+(withSep?'Distance':'')+'</th></tr></thead><tbody>'
   +rows.map(function(x){return rowHtml(x.r,x.d);}).join('')+'</tbody></table>';
 }
 function renderList(){
@@ -298,13 +298,12 @@ function renderList(){
   if(!q){
     hint.textContent='Position search radius: 30 arcseconds. Type a position to check whether a star is already catalogued.';
     if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small" style="max-width:520px;margin:0 auto 14px">New records appear here as soon as they are examined and accepted by a person.</div><a class="btn primary" href="./formulaire.html" target="_blank" rel="noopener">Submit the first candidate</a> <a class="btn soft" href="./method.html">How screening works</a></div>';return;}
-    var html='<p class="small" style="margin:18px 0 0">'+pool.length+' record(s)'+(cf?' of type '+esc(cf):'')+'.</p>';
-    DSX_CLASSES.forEach(function(c){
-      var rows=pool.filter(function(r){return className(r)===c;});
-      if(!rows.length)return;
-      html+='<h2 id="class-'+encodeURIComponent(c)+'" style="font-size:1.15rem;margin:26px 0 0">'+clsChip(c)+(c==='unclassified'?'Unknown':esc(c))+' <span class="small" style="font-weight:400">· '+rows.length+'</span></h2>';
-      html+=tableHtml(rows.map(function(r){return {r:r,d:null};}),false);
+    var sorted=pool.slice().sort(function(a,b){
+      var x=String(a.seq||''), y=String(b.seq||'');
+      return x<y?-1:(x>y?1:0);
     });
+    var html='<p class="small" style="margin:18px 0 0">'+sorted.length+' record(s)'+(cf?' of type '+esc(cf):'')+'.</p>';
+    html+=tableHtml(sorted.map(function(r){return {r:r,d:null};}),false);
     panel.innerHTML=html;
     return;
   }
