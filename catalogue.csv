@@ -1,7 +1,1 @@
 seq,id,ra,dec,dip_depth,dip_duration,depth_err,n_events,class,class_by,class_date,tier,score,verified_by,source,wise_excess,submitted_by,literature_discoverer,date,status
-DSX-2026-0001,DSX J180742.7-130204,271.928,-13.0345,0,0,0.077,0,unclassified,none,2026-12-25,1,5,,ztf,,mokri djalil,none,2026-12-24,accepted
-1,DSX-2026-0001,82.75000,-5.42000,cf,,,,unclassified,bv,2026-12-25,2,,,c,,bv,g,2026-12-25,accepted
-2,DSX-2026-0002,82.75000,-5.42000,cf,,,,unclassified,bv,2026-12-25,2,,,c,,bv,g,2026-12-25,accepted
-3,DSX-2026-0003,82.75000,-5.42000,cf,,,,unclassified,bv,2026-12-25,2,,,c,,bv,g,2026-12-25,accepted
-4,DSX-2026-0004,82.75000,-5.42000,cf,,,,unclassified,bv,2026-12-25,2,,,c,,bv,g,2026-12-25,accepted
-5,DSX-2026-0005,82.78000,-5.42000,cf,,,,unclassified,bv,2026-12-25,2,,,c,,bv,g,2026-12-25,accepted
