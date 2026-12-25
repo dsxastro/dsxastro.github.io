@@ -134,14 +134,14 @@ summary{cursor:pointer;font-weight:600}
 <a href="./index.html" >Overview</a>
 <a href="./catalogue.html" class="on">Catalogue</a>
 <a href="./method.html" >Method</a>
-<a href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit</a>
+<a href="./formulaire.html" target="_blank" rel="noopener">Submit</a>
 </div></div></nav>
 <div class="wrap" style="padding-top:30px">
 <div id="demo-warn" class="demo" hidden><strong>Offline preview.</strong> The live <code>catalogue.csv</code> could not be read in this sandbox, so six sample records are displayed to show the layout. On the published site the real catalogue is always loaded.</div>
 
 <div id="view-list">
 <h1 style="font-size:clamp(1.8rem,4.5vw,2.6rem);margin:0 0 8px">Catalogue</h1>
-<p class="muted" style="margin:0 0 4px">Every record below passed the three vetoes and scored at or above the threshold, then was accepted by a human. Click a record to open its page.</p>
+<p class="muted" style="margin:0 0 4px">Every record below passes the same six published criteria and its Gaia measurements are published in the data. Each one was then read and accepted by a human. Click a record to open its page.</p>
 <p class="small" style="margin:0 0 4px"><strong>An unknown type is not a doubtful record.</strong> The type is an interpretation of the light curve; the record itself passed every check. Unknown simply means nobody has proposed a convincing classification yet.</p>
 <form class="searchbar" id="search-form" action="./catalogue.html" method="get">
 <input type="text" name="q" id="q" placeholder="Record number (DSX-2026-0014) or position (100.4609 +9.7725)" autocomplete="off" spellcheck="false">
@@ -157,11 +157,11 @@ summary{cursor:pointer;font-weight:600}
 
 <footer><div class="wrap">
 <div>DSX — Dipping Stars Catalogue · an independent project on public astronomical data.</div>
-<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="mailto:dsx.catalogue@gmail.com">dsx.catalogue@gmail.com</a></div>
+<div>Data: <a href="./catalogue.csv">catalogue.csv</a> · licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> · <a href="/cdn-cgi/l/email-protection#c4a0b7bceaa7a5b0a5a8aba3b1a184a3a9a5ada8eaa7aba9"><span class="__cf_email__" data-cfemail="0266717a2c616376636e6d65776742656f636b6e2c616d6f">[email&#160;protected]</span></a></div>
 <div>DOI <a href="https://doi.org/10.5281/zenodo.25583472">10.5281/zenodo.25583472</a> · version v1.4 · <a href="./CHANGELOG.md">changelog</a> · <a href="./method.html#files">files</a> · <a href="./method.html#privacy">privacy</a> · <a href="./index.html#badges">badges</a> · <a href="./report.html">report an error</a> · <a href="./index.html#cite">cite this catalogue</a></div>
 <div>Records are human-reviewed candidates, not confirmed discoveries.</div>
 </div></footer>
-<script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
 /* ---- DSX core: CSV load, search, helpers ---- */
 var MAIL_ADDR='dsx.catalogue@gmail.com';
 var DSX_CLASSES = ['unclassified','Young-star dust dip','VY Scl low state','RCB blue decline','Planetesimal debris','Other aperiodic dip'];
@@ -297,7 +297,7 @@ function renderList(){
   var pool=(cf?RECS.filter(function(r){return className(r)===cf;}):RECS).filter(function(r){return !r.withdrawn;});
   if(!q){
     hint.textContent='Position search radius: 30 arcseconds. Type a position to check whether a star is already catalogued.';
-    if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small" style="max-width:520px;margin:0 auto 14px">Screening is running. New records appear here as soon as they are accepted — each one passes three vetoes and a human review.</div><a class="btn primary" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit the first candidate</a> <a class="btn soft" href="./method.html">How screening works</a></div>';return;}
+    if(!RECS.length){panel.innerHTML='<div class="notfound"><div class="big">The catalogue is empty for now.</div><div class="small" style="max-width:520px;margin:0 auto 14px">New records appear here as soon as they are examined and accepted by a person.</div><a class="btn primary" href="./formulaire.html" target="_blank" rel="noopener">Submit the first candidate</a> <a class="btn soft" href="./method.html">How screening works</a></div>';return;}
     var html='<p class="small" style="margin:18px 0 0">'+pool.length+' record(s)'+(cf?' of type '+esc(cf):'')+'.</p>';
     DSX_CLASSES.forEach(function(c){
       var rows=pool.filter(function(r){return className(r)===c;});
@@ -313,9 +313,9 @@ function renderList(){
     hint.textContent='Position search: RA '+res.ra+'°, Dec '+res.dec+'°, radius 30″.';
     if(!res.hits.length){
       panel.innerHTML='<div class="notfound" style="margin-top:16px"><div class="big">Not catalogued</div>'
-        +'<p class="small" style="max-width:520px;margin:0 auto 14px">No DSX record lies within 30 arcseconds of RA '+res.ra+'°, Dec '+res.dec+'°. This position has not passed through the screening pipeline.</p>'
-        +'<a class="btn primary" href="https://forms.gle/Cujtwpr9r78KAa9U8" target="_blank" rel="noopener">Submit this position</a> '
-        +'<a class="btn soft" href="./method.html">How screening works</a></div>';
+        +'<p class="small" style="max-width:520px;margin:0 auto 14px">No DSX record lies within 30 arcseconds of RA '+res.ra+'°, Dec '+res.dec+'°. This position is not in the catalogue.</p>'
+        +'<a class="btn primary" href="./formulaire.html" target="_blank" rel="noopener">Submit this candidate</a> '
+        +'<a class="btn soft" href="./method.html">How the measurement works</a></div>';
       return;
     }
     if(res.hits.length===1){location.replace('#object-'+res.hits[0].r.seq);return;}
@@ -370,7 +370,7 @@ function renderDetail(seq){
   var clsHtml='<div class="clsbox"><span class="dotc '+(DSX_CLASSC[c]||'c0')+'" style="width:14px;height:14px"></span><div>'
     +'<div class="name">'+(c==='unclassified'?'Unknown':esc(c))+'</div>'
     +'<div class="sub">'+(c==='unclassified'
-        ?'No type has been assigned yet. This is not a doubtful record: it passed all three vetoes'+(isFinite(r.score)?' and scored '+r.score+'/10':'')+'. Unknown only means no classification has been verified yet — propose one below, and if it holds your name appears on this page.'
+        ?'No type has been assigned yet. This is not a doubtful record: it passed the same six published criteria as every other record'+(isFinite(r.score)?' and its Gaia measurements are published in the data. Score '+r.score+'/10':'')+'. Unknown only means no classification has been verified yet — propose one below, and if it holds your name appears on this page.'
         :'Type assigned by the catalogue maintainer'+(r.class_date?' on '+esc(r.class_date):'')+'.'+(proposer?' Proposed by <strong>'+proposer+'</strong>.':''))
     +'</div></div></div>';
   box.innerHTML='<a class="back" href="./catalogue.html">← Back to the catalogue</a>'
@@ -453,5 +453,6 @@ fetch('./catalogue.csv',{cache:'no-store'}).then(function(r){if(!r.ok)throw new 
 .catch(function(){var w=$('demo-warn');if(w)w.hidden=false;boot(toRecords(DEMO_CSV));});
 
 </script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f9a074ca89baf8',t:'MTc5ODIyMDM4Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f9a074ca89baf8',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
