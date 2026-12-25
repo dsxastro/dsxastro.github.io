@@ -166,7 +166,7 @@
       </div>
       <div class="msg" id="t3Msg"></div>
       <div style="margin-top:12px;overflow:auto"><table>
-        <thead><tr><th>ID</th><th>RA / Dec</th><th>Submitted by</th><th>E-mail</th><th>Note</th><th></th></tr></thead>
+        <thead><tr><th>ID</th><th>RA / Dec</th><th>Submitted by</th><th>E-mail</th><th>Note</th><th>Decision</th></tr></thead>
         <tbody id="subBody"></tbody>
       </table></div>
     </section>
@@ -403,7 +403,7 @@ async function publishType(){
         cr=$("#fCredit").value.trim(), nt=$("#fNote").value.trim();
   try{
     const o = await withConflictRetry(async ()=>{
-      const cat = await readCatalogue();          // lecture fraiche a chaque tentative
+      const cat = await readCatalogue();
       const i = cat.objs.findIndex(x=>(x.id||"").toUpperCase()===id);
       if(i<0) throw new Error("Record not found — reload the page.");
       const rec = cat.objs[i];
@@ -529,7 +529,7 @@ async function loadTab3(){
     const f = await ghGet(CFG.sub);
     if(!f.text){ $("#subBody").innerHTML="<tr><td colspan='6'><small>No submissions file yet.</small></td></tr>"; $("#subCount").textContent="0 pending"; return; }
     const {objs} = csvToObjects(f.text);
-    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted"));
+    const pend = objs.filter(o=>((o.status||"").toLowerCase()!=="accepted") && ((o.status||"").toLowerCase()!=="rejected"));
     $("#subCount").textContent = pend.length+" pending";
     $("#subBody").innerHTML = pend.length ? pend.map((o,i)=>`<tr>
         <td class="mono">${o.id||"—"}</td>
@@ -537,10 +537,16 @@ async function loadTab3(){
         <td>${o.submitted_by||o.name||"—"}</td>
         <td class="mono">${o.email||"—"}</td>
         <td><small>${(o.notes||"").slice(0,90)}</small></td>
-        <td><button style="width:auto;padding:6px 12px" data-acc="${i}">Accept</button></td>
+        <td style="white-space:nowrap">
+          <button style="width:auto;padding:6px 12px" data-acc="${i}">Accept</button>
+          <button class="ghost" style="width:auto;padding:6px 12px;margin-left:6px;color:var(--bad);border-color:var(--bad)" data-rej="${i}">Reject</button>
+        </td>
       </tr>`).join("") : "<tr><td colspan='6'><small>Nothing pending.</small></td></tr>";
     $("#subBody").querySelectorAll("[data-acc]").forEach(b=>{
       b.onclick = ()=> accept(objs, pend, +b.dataset.acc, f.sha, pend[+b.dataset.acc]);
+    });
+    $("#subBody").querySelectorAll("[data-rej]").forEach(b=>{
+      b.onclick = ()=> reject(pend[+b.dataset.rej], b);
     });
   }catch(e){ msg("#t3Msg","bad",e.message); }
 }
@@ -561,14 +567,11 @@ async function accept(allObjs, pend, idx, subSha, src){
     const catRows=[cat.head, ...cat.objs.map(x=>cat.head.map(h=>x[h]??""))];
     await ghPut(CFG.cat, toCSV(catRows), cat.sha, `portal: accept ${src.id||o.id}`);
 
-    // mark the submission accepted
     src.status="accepted";
     const subRows=[Object.keys(allObjs[0]), ...allObjs.map(x=>Object.keys(allObjs[0]).map(h=>x[h]??""))];
     await ghPut(CFG.sub, toCSV(subRows), subSha, `portal: mark ${src.id||""} accepted`);
 
-    // ---- e-mail ----
     if(src.email && CFG.mailUrl){
-      // relais Apps Script : envoi immediat, aucune cle dans le navigateur
       try{
         await fetch(CFG.mailUrl, {
           method:"POST", mode:"no-cors",
@@ -593,6 +596,29 @@ async function accept(allObjs, pend, idx, subSha, src){
     msg("#t3Msg","ok","Accepted : "+o.id+" → catalogue"+(src.email?" + e-mail queued":""));
     loadTab3();
   }catch(e){ msg("#t3Msg","bad",e.message); }
+}
+
+async function reject(src, btn){
+  if(!src) return;
+  if(btn){ btn.disabled = true; btn.textContent = "…"; }
+  try{
+    await withConflictRetry(async ()=>{
+      const f = await ghGet(CFG.sub);
+      const {objs} = csvToObjects(f.text);
+      const row = objs.find(o=>(o.id||"")===(src.id||"")) || objs.find(o=>(o.email||"")===(src.email||"") && (o.ra||"")===(src.ra||""));
+      if(!row) throw new Error("Submission not found — reload.");
+      row.status = "rejected";
+      row.reject_date = today();
+      const head = objs.length ? Object.keys(objs[0]) : ["id"];
+      const rows = [head, ...objs.map(x=>head.map(h=>x[h]??""))];
+      await ghPut(CFG.sub, toCSV(rows), f.sha, `portal: reject ${src.id||""}`);
+    });
+    msg("#t3Msg","info","Rejected : "+(src.id||"")+" — nothing published, no e-mail sent.");
+  }catch(e){
+    msg("#t3Msg","bad",e.message);
+    if(btn){ btn.disabled = false; btn.textContent = "Reject"; }
+  }
+  loadTab3();
 }
 
 /* ============================================================
